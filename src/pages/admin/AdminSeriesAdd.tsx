@@ -154,8 +154,8 @@ const AdminSeriesAdd = () => {
             </div>
             <div>
               <label className="block text-sm font-medium mb-1.5">থাম্বনেইল ইমেজ লিংক</label>
-              <input type="url" placeholder="https://example.com/image.jpg" value={thumbnailUrl} onChange={(e) => { setThumbnailUrl(e.target.value); setThumbnailPreview(e.target.value); }} className={inputClass} />
-              {thumbnailUrl && <img src={thumbnailUrl} alt="Preview" className="mt-3 w-32 h-20 object-cover rounded-lg" onError={(e) => (e.currentTarget.style.display = 'none')} onLoad={(e) => (e.currentTarget.style.display = 'block')} />}
+              <input type="url" placeholder="https://example.com/image.jpg" value={thumbnailPreview || ""} onChange={(e) => setThumbnailPreview(e.target.value)} className={inputClass} />
+              {thumbnailPreview && <img src={thumbnailPreview} alt="Preview" className="mt-3 w-32 h-20 object-cover rounded-lg" onError={(e) => (e.currentTarget.style.display = 'none')} onLoad={(e) => (e.currentTarget.style.display = 'block')} />}
             </div>
           </div>
 
