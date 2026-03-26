@@ -13,6 +13,7 @@ const SeriesDetail = () => {
   const [selectedSeason, setSelectedSeason] = useState(0);
   const [selectedEpisode, setSelectedEpisode] = useState(0);
   const [seasonDropdownOpen, setSeasonDropdownOpen] = useState(false);
+  const [playingVideo, setPlayingVideo] = useState<string | null>(null);
 
   if (!series) {
     return (
@@ -80,7 +81,10 @@ const SeriesDetail = () => {
               <p className="text-foreground/70 text-sm leading-relaxed max-w-lg mb-6">{series.description}</p>
 
               <div className="flex gap-3">
-                <button className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-primary text-primary-foreground font-semibold text-sm hover:brightness-110 transition-all">
+                <button
+                  onClick={() => { if (currentEp?.videoUrl) setPlayingVideo(currentEp.videoUrl); }}
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-primary text-primary-foreground font-semibold text-sm hover:brightness-110 transition-all"
+                >
                   <Play size={16} /> দেখুন
                 </button>
                 <button className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-secondary text-secondary-foreground font-semibold text-sm hover:bg-secondary/80 transition-all">
@@ -89,6 +93,38 @@ const SeriesDetail = () => {
               </div>
             </div>
           </div>
+
+          {/* Video Player */}
+          {playingVideo && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="mt-8 rounded-2xl overflow-hidden bg-black relative"
+            >
+              <button
+                onClick={() => setPlayingVideo(null)}
+                className="absolute top-3 right-3 z-10 bg-background/80 text-foreground rounded-full w-8 h-8 flex items-center justify-center text-sm font-bold hover:bg-background transition-colors"
+              >
+                ✕
+              </button>
+              {playingVideo.includes("youtube.com") || playingVideo.includes("youtu.be") ? (
+                <iframe
+                  src={playingVideo.replace("watch?v=", "embed/").replace("youtu.be/", "youtube.com/embed/")}
+                  className="w-full aspect-video"
+                  allowFullScreen
+                  allow="autoplay; encrypted-media"
+                />
+              ) : playingVideo.includes("drive.google.com") ? (
+                <iframe
+                  src={playingVideo.replace("/view", "/preview")}
+                  className="w-full aspect-video"
+                  allowFullScreen
+                />
+              ) : (
+                <video src={playingVideo} controls autoPlay className="w-full aspect-video" />
+              )}
+            </motion.div>
+          )}
 
           {/* Season & Episode Selector - OTT Style */}
           <div className="mt-12">
@@ -178,13 +214,16 @@ const SeriesDetail = () => {
                       <Clock size={10} /> {currentEp.duration}
                     </span>
                     <div className="flex gap-2 mt-3">
-                      <button className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:brightness-110 transition-all">
-                        <Play size={14} /> এখনই দেখুন
+                      <button
+                        onClick={() => { if (currentEp.videoUrl) setPlayingVideo(currentEp.videoUrl); }}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:brightness-110 transition-all"
+                      >
+                        <Play size={14} /> {currentEp.videoUrl ? "এখনই দেখুন" : "ভিডিও নেই"}
                       </button>
-                      {!currentEp.isPremium && (
-                        <button className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-secondary text-secondary-foreground text-xs font-semibold hover:bg-secondary/80 transition-all">
+                      {!currentEp.isPremium && currentEp.videoUrl && (
+                        <a href={currentEp.videoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-secondary text-secondary-foreground text-xs font-semibold hover:bg-secondary/80 transition-all">
                           <Download size={14} /> ডাউনলোড
-                        </button>
+                        </a>
                       )}
                     </div>
                   </div>
