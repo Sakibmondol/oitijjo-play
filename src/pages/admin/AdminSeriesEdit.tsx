@@ -88,7 +88,6 @@ const AdminSeriesEdit = () => {
     setSeasons(seasons.map((s, i) => i === sIndex ? { ...s, episodes: s.episodes.map((ep, j) => j === eIndex ? { ...ep, [field]: value } : ep) } : s));
   };
 
-  const [thumbnailUrl, setThumbnailUrl] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
