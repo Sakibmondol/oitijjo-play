@@ -96,45 +96,6 @@ const SeriesDetail = () => {
             </div>
           </div>
 
-          {/* Video Player */}
-          {playingVideo && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="mt-8 rounded-2xl overflow-hidden bg-black relative"
-            >
-              <button
-                onClick={() => setPlayingVideo(null)}
-                className="absolute top-3 right-3 z-10 bg-background/80 text-foreground rounded-full w-8 h-8 flex items-center justify-center text-sm font-bold hover:bg-background transition-colors"
-              >
-                ✕
-              </button>
-              {playingVideo.includes("youtube.com") || playingVideo.includes("youtu.be") ? (
-                <iframe
-                  src={playingVideo.replace("watch?v=", "embed/").replace("youtu.be/", "youtube.com/embed/")}
-                  className="w-full aspect-video"
-                  allowFullScreen
-                  allow="autoplay; encrypted-media"
-                />
-              ) : playingVideo.includes("drive.google.com") ? (
-                <iframe
-                  src={playingVideo.replace("/view", "/preview")}
-                  className="w-full aspect-video"
-                  allowFullScreen
-                />
-              ) : playingVideo.match(/\.(mp4|webm|ogg|mkv)$/i) && !playingVideo.includes("streamtape") && !playingVideo.includes("filemoon") && !playingVideo.includes("doodstream") ? (
-                <video src={playingVideo} controls autoPlay className="w-full aspect-video" />
-              ) : (
-                <iframe
-                  src={playingVideo}
-                  className="w-full aspect-video"
-                  allowFullScreen
-                  allow="autoplay; encrypted-media; fullscreen"
-                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                />
-              )}
-            </motion.div>
-          )}
 
           {/* Season & Episode Selector - OTT Style */}
           <div className="mt-12">
