@@ -111,7 +111,7 @@ const AdminSeriesEdit = () => {
 
       await updateSeries(series.id, {
         title, description,
-        thumbnail: thumbnailPreview || series.thumbnail,
+        thumbnail: thumbnailUrl || series.thumbnail,
         genre: genre.split(",").map((g) => g.trim()).filter(Boolean),
         rating: parseFloat(rating) || 0,
         releaseDate, status,
