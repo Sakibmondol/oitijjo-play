@@ -2,12 +2,13 @@ import Navbar from "@/components/Navbar";
 import HeroBanner from "@/components/HeroBanner";
 import SeriesRow from "@/components/SeriesRow";
 import Footer from "@/components/Footer";
-import { seriesData } from "@/data/series";
+import { useSeries } from "@/context/SeriesContext";
 
 const Index = () => {
-  const trendingSeries = seriesData.filter((s) => s.isTrending);
-  const popularSeries = [...seriesData].sort((a, b) => b.views - a.views);
-  const latestSeries = [...seriesData].sort(
+  const { allSeries } = useSeries();
+  const trendingSeries = allSeries.filter((s) => s.isTrending);
+  const popularSeries = [...allSeries].sort((a, b) => b.views - a.views);
+  const latestSeries = [...allSeries].sort(
     (a, b) => new Date(b.releaseDate).getTime() - new Date(a.releaseDate).getTime()
   );
 

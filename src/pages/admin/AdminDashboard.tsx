@@ -5,7 +5,7 @@ import {
   LogOut, Menu, X, TrendingUp, Eye, Star, Plus
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { seriesData } from "@/data/series";
+import { useSeries } from "@/context/SeriesContext";
 
 const sidebarItems = [
   { icon: LayoutDashboard, label: "ড্যাশবোর্ড", path: "/admin/dashboard" },
@@ -20,17 +20,18 @@ const AdminDashboard = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+  const { allSeries } = useSeries();
 
   const handleLogout = () => {
     localStorage.removeItem("adminLoggedIn");
     navigate("/admin");
   };
 
-  const totalViews = seriesData.reduce((sum, s) => sum + s.views, 0);
-  const totalEpisodes = seriesData.reduce((sum, s) => sum + s.episodes.length, 0);
+  const totalViews = allSeries.reduce((sum, s) => sum + s.views, 0);
+  const totalEpisodes = allSeries.reduce((sum, s) => sum + s.episodes.length, 0);
 
   const stats = [
-    { label: "মোট সিরিজ", value: seriesData.length, icon: Film, color: "text-primary" },
+    { label: "মোট সিরিজ", value: allSeries.length, icon: Film, color: "text-primary" },
     { label: "মোট ভিউজ", value: `${(totalViews / 1000).toFixed(0)}K`, icon: Eye, color: "text-accent" },
     { label: "মোট এপিসোড", value: totalEpisodes, icon: Star, color: "text-yellow-400" },
     { label: "মোট আয়", value: "৳45,200", icon: DollarSign, color: "text-green-400" },
@@ -38,7 +39,6 @@ const AdminDashboard = () => {
 
   return (
     <div className="min-h-screen bg-background flex">
-      {/* Sidebar */}
       <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-card border-r border-border transform transition-transform duration-300 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0 lg:static`}>
         <div className="p-5 border-b border-border flex items-center justify-between">
           <Link to="/" className="font-display text-2xl text-gradient">CINESTREAM</Link>
@@ -73,9 +73,7 @@ const AdminDashboard = () => {
         </div>
       </aside>
 
-      {/* Main Content */}
       <main className="flex-1 lg:ml-0">
-        {/* Top Bar */}
         <header className="sticky top-0 z-40 glass border-b border-border px-4 lg:px-8 py-4 flex items-center justify-between">
           <button onClick={() => setSidebarOpen(true)} className="lg:hidden text-foreground">
             <Menu size={24} />
@@ -93,7 +91,6 @@ const AdminDashboard = () => {
         </header>
 
         <div className="p-4 lg:p-8 space-y-8">
-          {/* Stats */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {stats.map((stat, i) => (
               <motion.div
@@ -113,7 +110,6 @@ const AdminDashboard = () => {
             ))}
           </div>
 
-          {/* Recent Series */}
           <div>
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-display text-xl tracking-wide">সাম্প্রতিক সিরিজ</h3>
@@ -132,7 +128,7 @@ const AdminDashboard = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {seriesData.map((series) => (
+                    {allSeries.map((series) => (
                       <tr key={series.id} className="border-b border-border/50 hover:bg-secondary/30 transition-colors">
                         <td className="px-5 py-3">
                           <div className="flex items-center gap-3">
@@ -162,7 +158,6 @@ const AdminDashboard = () => {
             </div>
           </div>
 
-          {/* Quick Actions */}
           <div>
             <h3 className="font-display text-xl tracking-wide mb-4">দ্রুত অ্যাকশন</h3>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -186,7 +181,6 @@ const AdminDashboard = () => {
         </div>
       </main>
 
-      {/* Overlay for mobile sidebar */}
       <AnimatePresence>
         {sidebarOpen && (
           <motion.div
