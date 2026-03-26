@@ -28,9 +28,6 @@ const Navbar = () => {
             <Link to="/pricing" className="text-sm font-medium text-foreground/80 hover:text-foreground transition-colors">
               প্রিমিয়াম
             </Link>
-            <Link to="/admin" className="text-sm font-medium text-primary hover:text-primary/80 transition-colors">
-              অ্যাডমিন
-            </Link>
           </div>
 
           <div className="flex items-center gap-3">
@@ -82,7 +79,7 @@ const Navbar = () => {
               <Link to="/series" className="text-sm font-medium text-foreground/80 py-2" onClick={() => setIsMenuOpen(false)}>সব সিরিজ</Link>
               <Link to="/genres" className="text-sm font-medium text-foreground/80 py-2" onClick={() => setIsMenuOpen(false)}>জনরা</Link>
               <Link to="/pricing" className="text-sm font-medium text-foreground/80 py-2" onClick={() => setIsMenuOpen(false)}>প্রিমিয়াম</Link>
-              <Link to="/admin" className="text-sm font-medium text-primary py-2" onClick={() => setIsMenuOpen(false)}>অ্যাডমিন</Link>
+              
             </div>
           </motion.div>
         )}
