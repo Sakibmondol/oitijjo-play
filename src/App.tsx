@@ -5,6 +5,9 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SeriesProvider } from "@/context/SeriesContext";
 import Index from "./pages/Index.tsx";
+import AllSeries from "./pages/AllSeries.tsx";
+import Genres from "./pages/Genres.tsx";
+import Premium from "./pages/Premium.tsx";
 import SeriesDetail from "./pages/SeriesDetail.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import AdminLogin from "./pages/admin/AdminLogin.tsx";
@@ -28,6 +31,9 @@ const App = () => (
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<Index />} />
+            <Route path="/series" element={<AllSeries />} />
+            <Route path="/genres" element={<Genres />} />
+            <Route path="/pricing" element={<Premium />} />
             <Route path="/series/:id" element={<SeriesDetail />} />
             <Route path="/admin" element={<AdminLogin />} />
             <Route path="/admin/dashboard" element={<AdminDashboard />} />
