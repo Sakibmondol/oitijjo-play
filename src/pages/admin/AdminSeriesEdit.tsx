@@ -86,14 +86,7 @@ const AdminSeriesEdit = () => {
     setSeasons(seasons.map((s, i) => i === sIndex ? { ...s, episodes: s.episodes.map((ep, j) => j === eIndex ? { ...ep, [field]: value } : ep) } : s));
   };
 
-  const handleThumbnailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => setThumbnailPreview(reader.result as string);
-      reader.readAsDataURL(file);
-    }
-  };
+  const [thumbnailUrl, setThumbnailUrl] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -156,12 +149,9 @@ const AdminSeriesEdit = () => {
             </div>
             <div><label className="block text-sm font-medium mb-1.5">বর্ণনা</label><textarea required rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className={`${inputClass} resize-none`} /></div>
             <div>
-              <label className="block text-sm font-medium mb-1.5">থাম্বনেইল</label>
-              <label className="flex items-center gap-2 bg-secondary border border-dashed border-border rounded-xl px-4 py-6 justify-center cursor-pointer hover:border-primary/50 transition-colors">
-                <Upload size={18} className="text-muted-foreground" /><span className="text-sm text-muted-foreground">নতুন ইমেজ আপলোড করুন</span>
-                <input type="file" accept="image/*" className="hidden" onChange={handleThumbnailChange} />
-              </label>
-              {thumbnailPreview && <img src={thumbnailPreview} alt="Preview" className="mt-3 w-32 h-20 object-cover rounded-lg" />}
+              <label className="block text-sm font-medium mb-1.5">থাম্বনেইল ইমেজ লিংক</label>
+              <input type="url" placeholder="https://example.com/image.jpg" value={thumbnailUrl} onChange={(e) => { setThumbnailUrl(e.target.value); setThumbnailPreview(e.target.value); }} className={inputClass} />
+              {thumbnailUrl && <img src={thumbnailUrl} alt="Preview" className="mt-3 w-32 h-20 object-cover rounded-lg" onError={(e) => (e.currentTarget.style.display = 'none')} onLoad={(e) => (e.currentTarget.style.display = 'block')} />}
             </div>
           </div>
 
