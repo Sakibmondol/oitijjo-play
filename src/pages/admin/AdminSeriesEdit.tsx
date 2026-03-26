@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Plus, Trash2, Upload, ChevronDown, ChevronUp, Save } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, ChevronDown, ChevronUp, Save } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useSeries } from "@/context/SeriesContext";
 import type { Season } from "@/data/series";
@@ -34,6 +34,7 @@ const AdminSeriesEdit = () => {
   const [description, setDescription] = useState("");
   const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(null);
   const [seasons, setSeasons] = useState<SeasonForm[]>([]);
+  const [thumbnailUrl, setThumbnailUrl] = useState("");
 
   useEffect(() => {
     if (!series) return;
@@ -44,6 +45,7 @@ const AdminSeriesEdit = () => {
     setRating(String(series.rating));
     setDescription(series.description);
     setThumbnailPreview(series.thumbnail);
+    setThumbnailUrl(series.thumbnail || "");
     setSeasons(series.seasons.map((s) => ({
       title: s.title,
       isOpen: false,
