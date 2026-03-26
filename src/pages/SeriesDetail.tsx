@@ -120,8 +120,16 @@ const SeriesDetail = () => {
                   className="w-full aspect-video"
                   allowFullScreen
                 />
-              ) : (
+              ) : playingVideo.match(/\.(mp4|webm|ogg|mkv)$/i) && !playingVideo.includes("streamtape") && !playingVideo.includes("filemoon") && !playingVideo.includes("doodstream") ? (
                 <video src={playingVideo} controls autoPlay className="w-full aspect-video" />
+              ) : (
+                <iframe
+                  src={playingVideo}
+                  className="w-full aspect-video"
+                  allowFullScreen
+                  allow="autoplay; encrypted-media; fullscreen"
+                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                />
               )}
             </motion.div>
           )}
