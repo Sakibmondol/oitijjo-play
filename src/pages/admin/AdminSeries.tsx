@@ -108,10 +108,10 @@ const AdminSeries = () => {
                     <span>{(series.views / 1000).toFixed(0)}K ভিউজ</span>
                   </div>
                   <div className="flex gap-2">
-                    <button className="flex-1 flex items-center justify-center gap-1.5 bg-secondary text-foreground px-3 py-2 rounded-xl text-sm hover:bg-secondary/80 transition-colors">
+                    <Link to={`/admin/series/edit/${series.id}`} className="flex-1 flex items-center justify-center gap-1.5 bg-secondary text-foreground px-3 py-2 rounded-xl text-sm hover:bg-secondary/80 transition-colors">
                       <Edit size={14} />
                       এডিট
-                    </button>
+                    </Link>
                     <button
                       onClick={() => handleDelete(series.id, series.title)}
                       className="flex items-center justify-center gap-1.5 bg-destructive/10 text-destructive px-3 py-2 rounded-xl text-sm hover:bg-destructive/20 transition-colors"
