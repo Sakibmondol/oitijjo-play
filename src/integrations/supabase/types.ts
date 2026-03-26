@@ -14,7 +14,127 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      episodes: {
+        Row: {
+          created_at: string
+          duration: string
+          id: string
+          is_premium: boolean
+          number: number
+          season_id: string
+          thumbnail: string
+          title: string
+          video_url: string | null
+        }
+        Insert: {
+          created_at?: string
+          duration?: string
+          id?: string
+          is_premium?: boolean
+          number: number
+          season_id: string
+          thumbnail?: string
+          title: string
+          video_url?: string | null
+        }
+        Update: {
+          created_at?: string
+          duration?: string
+          id?: string
+          is_premium?: boolean
+          number?: number
+          season_id?: string
+          thumbnail?: string
+          title?: string
+          video_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "episodes_season_id_fkey"
+            columns: ["season_id"]
+            isOneToOne: false
+            referencedRelation: "seasons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      seasons: {
+        Row: {
+          created_at: string
+          id: string
+          number: number
+          series_id: string
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          number: number
+          series_id: string
+          title: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          number?: number
+          series_id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seasons_series_id_fkey"
+            columns: ["series_id"]
+            isOneToOne: false
+            referencedRelation: "series"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      series: {
+        Row: {
+          created_at: string
+          description: string
+          genre: string[]
+          id: string
+          is_trending: boolean
+          rating: number
+          release_date: string
+          status: string
+          thumbnail: string
+          title: string
+          updated_at: string
+          views: number
+        }
+        Insert: {
+          created_at?: string
+          description?: string
+          genre?: string[]
+          id?: string
+          is_trending?: boolean
+          rating?: number
+          release_date?: string
+          status?: string
+          thumbnail?: string
+          title: string
+          updated_at?: string
+          views?: number
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          genre?: string[]
+          id?: string
+          is_trending?: boolean
+          rating?: number
+          release_date?: string
+          status?: string
+          thumbnail?: string
+          title?: string
+          updated_at?: string
+          views?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
