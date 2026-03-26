@@ -81,12 +81,14 @@ const SeriesDetail = () => {
               <p className="text-foreground/70 text-sm leading-relaxed max-w-lg mb-6">{series.description}</p>
 
               <div className="flex gap-3">
-                <button
-                  onClick={() => { if (currentEp?.videoUrl) setPlayingVideo(currentEp.videoUrl); }}
+                <a
+                  href={currentEp?.videoUrl || "#"}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-primary text-primary-foreground font-semibold text-sm hover:brightness-110 transition-all"
                 >
                   <Play size={16} /> দেখুন
-                </button>
+                </a>
                 <button className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-secondary text-secondary-foreground font-semibold text-sm hover:bg-secondary/80 transition-all">
                   <Download size={16} /> ডাউনলোড
                 </button>
@@ -222,12 +224,14 @@ const SeriesDetail = () => {
                       <Clock size={10} /> {currentEp.duration}
                     </span>
                     <div className="flex gap-2 mt-3">
-                      <button
-                        onClick={() => { if (currentEp.videoUrl) setPlayingVideo(currentEp.videoUrl); }}
+                      <a
+                        href={currentEp.videoUrl || "#"}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:brightness-110 transition-all"
                       >
                         <Play size={14} /> {currentEp.videoUrl ? "এখনই দেখুন" : "ভিডিও নেই"}
-                      </button>
+                      </a>
                       {!currentEp.isPremium && currentEp.videoUrl && (
                         <a href={currentEp.videoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-secondary text-secondary-foreground text-xs font-semibold hover:bg-secondary/80 transition-all">
                           <Download size={14} /> ডাউনলোড
