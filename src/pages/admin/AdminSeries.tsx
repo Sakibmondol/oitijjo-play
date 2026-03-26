@@ -103,7 +103,8 @@ const AdminSeries = () => {
                   </div>
                   <div className="flex items-center gap-4 text-xs text-muted-foreground">
                     <span>⭐ {series.rating}</span>
-                    <span>{series.episodes.length} এপিসোড</span>
+                    <span>{series.seasons.reduce((sum, s) => sum + s.episodes.length, 0)} এপিসোড</span>
+                    <span>{series.seasons.length} সিজন</span>
                     <span>{(series.views / 1000).toFixed(0)}K ভিউজ</span>
                   </div>
                   <div className="flex gap-2">
