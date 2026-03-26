@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, Menu, X, User, Bell } from "lucide-react";
+import { Search, Menu, X, User } from "lucide-react";
+import NotificationDropdown from "./NotificationDropdown";
 import { motion, AnimatePresence } from "framer-motion";
 
 const Navbar = () => {
@@ -49,10 +50,7 @@ const Navbar = () => {
             >
               <Search size={20} />
             </button>
-            <button className="p-2 rounded-lg text-foreground/70 hover:text-foreground hover:bg-secondary transition-colors relative">
-              <Bell size={20} />
-              <span className="absolute top-1 right-1 w-2 h-2 bg-primary rounded-full" />
-            </button>
+            <NotificationDropdown />
             <button className="p-2 rounded-lg text-foreground/70 hover:text-foreground hover:bg-secondary transition-colors">
               <User size={20} />
             </button>
