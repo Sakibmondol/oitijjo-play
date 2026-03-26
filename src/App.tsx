@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { SeriesProvider } from "@/context/SeriesContext";
 import Index from "./pages/Index.tsx";
 import SeriesDetail from "./pages/SeriesDetail.tsx";
 import NotFound from "./pages/NotFound.tsx";
@@ -20,24 +21,25 @@ const queryClient = new QueryClient();
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Index />} />
-          <Route path="/series/:id" element={<SeriesDetail />} />
-          <Route path="/admin" element={<AdminLogin />} />
-          <Route path="/admin/dashboard" element={<AdminDashboard />} />
-          <Route path="/admin/series" element={<AdminSeries />} />
-          <Route path="/admin/series/add" element={<AdminSeriesAdd />} />
-          <Route path="/admin/users" element={<AdminUsers />} />
-          <Route path="/admin/feedback" element={<AdminFeedback />} />
-          <Route path="/admin/notifications" element={<AdminNotifications />} />
-          <Route path="/admin/earnings" element={<AdminEarnings />} />
-          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </BrowserRouter>
+      <SeriesProvider>
+        <Toaster />
+        <Sonner />
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<Index />} />
+            <Route path="/series/:id" element={<SeriesDetail />} />
+            <Route path="/admin" element={<AdminLogin />} />
+            <Route path="/admin/dashboard" element={<AdminDashboard />} />
+            <Route path="/admin/series" element={<AdminSeries />} />
+            <Route path="/admin/series/add" element={<AdminSeriesAdd />} />
+            <Route path="/admin/users" element={<AdminUsers />} />
+            <Route path="/admin/feedback" element={<AdminFeedback />} />
+            <Route path="/admin/notifications" element={<AdminNotifications />} />
+            <Route path="/admin/earnings" element={<AdminEarnings />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </BrowserRouter>
+      </SeriesProvider>
     </TooltipProvider>
   </QueryClientProvider>
 );
