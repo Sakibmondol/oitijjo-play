@@ -3,7 +3,6 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Plus, Trash2, Upload, ChevronDown, ChevronUp } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useSeries } from "@/context/SeriesContext";
-import thumb1 from "@/assets/series-thumb-1.jpg";
 import type { Season, Episode } from "@/data/series";
 
 interface EpisodeForm {
@@ -23,6 +22,7 @@ const AdminSeriesAdd = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { addSeries } = useSeries();
+  const [saving, setSaving] = useState(false);
 
   const [title, setTitle] = useState("");
   const [genre, setGenre] = useState("");
@@ -33,22 +33,11 @@ const AdminSeriesAdd = () => {
   const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(null);
 
   const [seasons, setSeasons] = useState<SeasonForm[]>([
-    {
-      title: "সিজন ১",
-      isOpen: true,
-      episodes: [{ title: "", duration: "", isPremium: false, videoUrl: "" }],
-    },
+    { title: "সিজন ১", isOpen: true, episodes: [{ title: "", duration: "", isPremium: false, videoUrl: "" }] },
   ]);
 
-  const addSeason = () => {
-    setSeasons([
-      ...seasons,
-      {
-        title: `সিজন ${seasons.length + 1}`,
-        isOpen: true,
-        episodes: [{ title: "", duration: "", isPremium: false, videoUrl: "" }],
-      },
-    ]);
+  const addSeasonForm = () => {
+    setSeasons([...seasons, { title: `সিজন ${seasons.length + 1}`, isOpen: true, episodes: [{ title: "", duration: "", isPremium: false, videoUrl: "" }] }]);
   };
 
   const removeSeason = (sIndex: number) => {
@@ -65,34 +54,15 @@ const AdminSeriesAdd = () => {
   };
 
   const addEpisode = (sIndex: number) => {
-    setSeasons(
-      seasons.map((s, i) =>
-        i === sIndex
-          ? { ...s, episodes: [...s.episodes, { title: "", duration: "", isPremium: false, videoUrl: "" }] }
-          : s
-      )
-    );
+    setSeasons(seasons.map((s, i) => i === sIndex ? { ...s, episodes: [...s.episodes, { title: "", duration: "", isPremium: false, videoUrl: "" }] } : s));
   };
 
   const removeEpisode = (sIndex: number, eIndex: number) => {
-    setSeasons(
-      seasons.map((s, i) =>
-        i === sIndex ? { ...s, episodes: s.episodes.filter((_, j) => j !== eIndex) } : s
-      )
-    );
+    setSeasons(seasons.map((s, i) => i === sIndex ? { ...s, episodes: s.episodes.filter((_, j) => j !== eIndex) } : s));
   };
 
   const updateEpisode = (sIndex: number, eIndex: number, field: string, value: string | boolean) => {
-    setSeasons(
-      seasons.map((s, i) =>
-        i === sIndex
-          ? {
-              ...s,
-              episodes: s.episodes.map((ep, j) => (j === eIndex ? { ...ep, [field]: value } : ep)),
-            }
-          : s
-      )
-    );
+    setSeasons(seasons.map((s, i) => i === sIndex ? { ...s, episodes: s.episodes.map((ep, j) => j === eIndex ? { ...ep, [field]: value } : ep) } : s));
   };
 
   const handleThumbnailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -104,98 +74,90 @@ const AdminSeriesAdd = () => {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const seriesId = Date.now().toString();
+    setSaving(true);
 
-    const builtSeasons: Season[] = seasons.map((s, sIndex) => ({
-      id: `${seriesId}-s${sIndex + 1}`,
-      number: sIndex + 1,
-      title: s.title || `সিজন ${sIndex + 1}`,
-      episodes: s.episodes
-        .filter((ep) => ep.title)
-        .map((ep, eIndex) => ({
-          id: `${seriesId}-${sIndex + 1}-${eIndex + 1}`,
+    try {
+      const builtSeasons: Season[] = seasons.map((s, sIndex) => ({
+        id: `temp-${sIndex}`,
+        number: sIndex + 1,
+        title: s.title || `সিজন ${sIndex + 1}`,
+        episodes: s.episodes.filter((ep) => ep.title).map((ep, eIndex) => ({
+          id: `temp-${sIndex}-${eIndex}`,
           number: eIndex + 1,
           title: ep.title,
           duration: ep.duration || "0 min",
-          thumbnail: thumbnailPreview || thumb1,
+          thumbnail: thumbnailPreview || "/placeholder.svg",
           isPremium: ep.isPremium,
           videoUrl: ep.videoUrl || undefined,
         })),
-    }));
+      }));
 
-    const newSeries = {
-      id: seriesId,
-      title,
-      description,
-      thumbnail: thumbnailPreview || thumb1,
-      genre: genre.split(",").map((g) => g.trim()).filter(Boolean),
-      rating: parseFloat(rating) || 0,
-      releaseDate,
-      status,
-      views: 0,
-      isTrending: false,
-      seasons: builtSeasons,
-    };
+      await addSeries({
+        title,
+        description,
+        thumbnail: thumbnailPreview || "/placeholder.svg",
+        genre: genre.split(",").map((g) => g.trim()).filter(Boolean),
+        rating: parseFloat(rating) || 0,
+        releaseDate,
+        status,
+        views: 0,
+        isTrending: false,
+        seasons: builtSeasons,
+      });
 
-    addSeries(newSeries as any);
-
-    toast({
-      title: "সিরিজ যোগ করা হয়েছে! ✅",
-      description: `"${title}" সফলভাবে যোগ করা হয়েছে।`,
-    });
-    navigate("/admin/series");
+      toast({ title: "সিরিজ যোগ করা হয়েছে! ✅", description: `"${title}" সফলভাবে যোগ করা হয়েছে।` });
+      navigate("/admin/series");
+    } catch (err) {
+      toast({ title: "ত্রুটি!", description: "সিরিজ যোগ করতে সমস্যা হয়েছে।", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
   };
+
+  const inputClass = "w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary";
+  const smallInputClass = "bg-secondary border border-border rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary";
 
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-40 glass border-b border-border px-4 lg:px-8 py-4 flex items-center gap-3">
-        <Link to="/admin/series" className="text-muted-foreground hover:text-foreground">
-          <ArrowLeft size={20} />
-        </Link>
+        <Link to="/admin/series" className="text-muted-foreground hover:text-foreground"><ArrowLeft size={20} /></Link>
         <h2 className="font-display text-2xl tracking-wide">নতুন সিরিজ যোগ করুন</h2>
       </header>
 
       <div className="p-4 lg:p-8 max-w-3xl">
         <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Series Info */}
           <div className="glass rounded-2xl p-6 space-y-4">
             <h3 className="font-display text-lg">সিরিজের তথ্য</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium mb-1.5">সিরিজের নাম</label>
-                <input required type="text" placeholder="সিরিজের নাম লিখুন" value={title} onChange={(e) => setTitle(e.target.value)}
-                  className="w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary" />
+                <input required type="text" placeholder="সিরিজের নাম লিখুন" value={title} onChange={(e) => setTitle(e.target.value)} className={inputClass} />
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1.5">জনরা</label>
-                <input required type="text" placeholder="Thriller, Drama" value={genre} onChange={(e) => setGenre(e.target.value)}
-                  className="w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary" />
+                <input required type="text" placeholder="Thriller, Drama" value={genre} onChange={(e) => setGenre(e.target.value)} className={inputClass} />
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1.5">রিলিজ তারিখ</label>
-                <input required type="date" value={releaseDate} onChange={(e) => setReleaseDate(e.target.value)}
-                  className="w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary" />
+                <input required type="date" value={releaseDate} onChange={(e) => setReleaseDate(e.target.value)} className={inputClass} />
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1.5">স্ট্যাটাস</label>
-                <select value={status} onChange={(e) => setStatus(e.target.value as "Running" | "Completed")}
-                  className="w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary">
+                <select value={status} onChange={(e) => setStatus(e.target.value as "Running" | "Completed")} className={inputClass}>
                   <option value="Running">চলমান</option>
                   <option value="Completed">সম্পন্ন</option>
                 </select>
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1.5">রেটিং</label>
-                <input required type="number" step="0.1" min="0" max="5" placeholder="4.5" value={rating} onChange={(e) => setRating(e.target.value)}
-                  className="w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary" />
+                <input required type="number" step="0.1" min="0" max="5" placeholder="4.5" value={rating} onChange={(e) => setRating(e.target.value)} className={inputClass} />
               </div>
             </div>
             <div>
               <label className="block text-sm font-medium mb-1.5">বর্ণনা</label>
-              <textarea required placeholder="সিরিজের বর্ণনা লিখুন..." rows={3} value={description} onChange={(e) => setDescription(e.target.value)}
-                className="w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none" />
+              <textarea required placeholder="সিরিজের বর্ণনা লিখুন..." rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className={`${inputClass} resize-none`} />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1.5">থাম্বনেইল ইমেজ</label>
@@ -208,84 +170,48 @@ const AdminSeriesAdd = () => {
             </div>
           </div>
 
-          {/* Seasons & Episodes */}
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-lg">সিজন ও এপিসোড</h3>
-              <button type="button" onClick={addSeason} className="flex items-center gap-1.5 text-sm text-primary hover:underline font-medium">
+              <button type="button" onClick={addSeasonForm} className="flex items-center gap-1.5 text-sm text-primary hover:underline font-medium">
                 <Plus size={14} /> নতুন সিজন
               </button>
             </div>
 
             {seasons.map((season, sIndex) => (
               <div key={sIndex} className="glass rounded-2xl overflow-hidden">
-                {/* Season Header */}
-                <div
-                  className="flex items-center justify-between p-4 cursor-pointer hover:bg-secondary/30 transition-colors"
-                  onClick={() => toggleSeason(sIndex)}
-                >
+                <div className="flex items-center justify-between p-4 cursor-pointer hover:bg-secondary/30 transition-colors" onClick={() => toggleSeason(sIndex)}>
                   <div className="flex items-center gap-3">
                     {season.isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-                    <input
-                      type="text"
-                      value={season.title}
-                      onChange={(e) => { e.stopPropagation(); updateSeasonTitle(sIndex, e.target.value); }}
-                      onClick={(e) => e.stopPropagation()}
-                      className="bg-transparent text-foreground font-semibold text-sm focus:outline-none border-b border-transparent focus:border-primary"
-                      placeholder={`সিজন ${sIndex + 1}`}
-                    />
+                    <input type="text" value={season.title} onChange={(e) => { e.stopPropagation(); updateSeasonTitle(sIndex, e.target.value); }} onClick={(e) => e.stopPropagation()} className="bg-transparent text-foreground font-semibold text-sm focus:outline-none border-b border-transparent focus:border-primary" placeholder={`সিজন ${sIndex + 1}`} />
                     <span className="text-xs text-muted-foreground">({season.episodes.length} এপিসোড)</span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    {seasons.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); removeSeason(sIndex); }}
-                        className="text-destructive hover:bg-destructive/10 p-1.5 rounded-lg"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    )}
-                  </div>
+                  {seasons.length > 1 && (
+                    <button type="button" onClick={(e) => { e.stopPropagation(); removeSeason(sIndex); }} className="text-destructive hover:bg-destructive/10 p-1.5 rounded-lg"><Trash2 size={14} /></button>
+                  )}
                 </div>
-
-                {/* Episodes */}
                 {season.isOpen && (
                   <div className="p-4 pt-0 space-y-3">
                     {season.episodes.map((ep, eIndex) => (
                       <div key={eIndex} className="bg-secondary/50 rounded-xl p-4 space-y-3">
                         <div className="flex items-center justify-between">
-                          <span className="text-sm font-medium text-primary">
-                            এপিসোড {eIndex + 1}
-                          </span>
+                          <span className="text-sm font-medium text-primary">এপিসোড {eIndex + 1}</span>
                           {season.episodes.length > 1 && (
-                            <button type="button" onClick={() => removeEpisode(sIndex, eIndex)} className="text-destructive hover:bg-destructive/10 p-1 rounded-lg">
-                              <Trash2 size={14} />
-                            </button>
+                            <button type="button" onClick={() => removeEpisode(sIndex, eIndex)} className="text-destructive hover:bg-destructive/10 p-1 rounded-lg"><Trash2 size={14} /></button>
                           )}
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                          <input type="text" placeholder="এপিসোডের নাম" value={ep.title}
-                            onChange={(e) => updateEpisode(sIndex, eIndex, "title", e.target.value)}
-                            className="bg-secondary border border-border rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary" />
-                          <input type="text" placeholder="সময়কাল (45 min)" value={ep.duration}
-                            onChange={(e) => updateEpisode(sIndex, eIndex, "duration", e.target.value)}
-                            className="bg-secondary border border-border rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary" />
+                          <input type="text" placeholder="এপিসোডের নাম" value={ep.title} onChange={(e) => updateEpisode(sIndex, eIndex, "title", e.target.value)} className={smallInputClass} />
+                          <input type="text" placeholder="সময়কাল (45 min)" value={ep.duration} onChange={(e) => updateEpisode(sIndex, eIndex, "duration", e.target.value)} className={smallInputClass} />
                           <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
-                            <input type="checkbox" checked={ep.isPremium}
-                              onChange={(e) => updateEpisode(sIndex, eIndex, "isPremium", e.target.checked)}
-                              className="accent-primary" />
+                            <input type="checkbox" checked={ep.isPremium} onChange={(e) => updateEpisode(sIndex, eIndex, "isPremium", e.target.checked)} className="accent-primary" />
                             প্রিমিয়াম
                           </label>
                         </div>
-                        <input type="text" placeholder="ভিডিও লিংক / স্ট্রিমিং URL"
-                          value={ep.videoUrl}
-                          onChange={(e) => updateEpisode(sIndex, eIndex, "videoUrl", e.target.value)}
-                          className="w-full bg-secondary border border-border rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary" />
+                        <input type="text" placeholder="ভিডিও লিংক / স্ট্রিমিং URL" value={ep.videoUrl} onChange={(e) => updateEpisode(sIndex, eIndex, "videoUrl", e.target.value)} className={`w-full ${smallInputClass}`} />
                       </div>
                     ))}
-                    <button type="button" onClick={() => addEpisode(sIndex)}
-                      className="flex items-center gap-1.5 text-sm text-primary hover:underline w-full justify-center py-2">
+                    <button type="button" onClick={() => addEpisode(sIndex)} className="flex items-center gap-1.5 text-sm text-primary hover:underline w-full justify-center py-2">
                       <Plus size={14} /> এপিসোড যোগ করুন
                     </button>
                   </div>
@@ -294,8 +220,8 @@ const AdminSeriesAdd = () => {
             ))}
           </div>
 
-          <button type="submit" className="w-full bg-primary text-primary-foreground font-semibold py-3 rounded-xl hover:opacity-90 transition-opacity">
-            সিরিজ সেভ করুন
+          <button type="submit" disabled={saving} className="w-full bg-primary text-primary-foreground font-semibold py-3 rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50">
+            {saving ? "সেভ হচ্ছে..." : "সিরিজ সেভ করুন"}
           </button>
         </form>
       </div>
