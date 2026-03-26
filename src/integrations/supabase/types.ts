@@ -58,6 +58,33 @@ export type Database = {
           },
         ]
       }
+      notifications: {
+        Row: {
+          created_at: string
+          id: string
+          message: string
+          sent_count: number
+          series_id: string | null
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          message: string
+          sent_count?: number
+          series_id?: string | null
+          title: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message?: string
+          sent_count?: number
+          series_id?: string | null
+          title?: string
+        }
+        Relationships: []
+      }
       seasons: {
         Row: {
           created_at: string
