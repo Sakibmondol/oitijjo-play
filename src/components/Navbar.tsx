@@ -1,12 +1,42 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState, useRef, useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { Search, Menu, X, User } from "lucide-react";
 import NotificationDropdown from "./NotificationDropdown";
 import { motion, AnimatePresence } from "framer-motion";
+import { useSeries } from "@/context/SeriesContext";
 
 const Navbar = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showResults, setShowResults] = useState(false);
+  const { allSeries } = useSeries();
+  const navigate = useNavigate();
+  const searchRef = useRef<HTMLDivElement>(null);
+
+  const filtered = searchQuery.trim()
+    ? allSeries.filter((s) =>
+        s.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        s.genre.some((g) => g.toLowerCase().includes(searchQuery.toLowerCase()))
+      )
+    : [];
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+        setShowResults(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const handleSelect = (id: string) => {
+    setSearchQuery("");
+    setShowResults(false);
+    setIsSearchOpen(false);
+    navigate(`/series/${id}`);
+  };
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 glass">
@@ -17,35 +47,66 @@ const Navbar = () => {
           </Link>
 
           <div className="hidden md:flex items-center gap-8">
-            <Link to="/" className="text-sm font-medium text-foreground/80 hover:text-foreground transition-colors">
-              হোম
-            </Link>
-            <Link to="/series" className="text-sm font-medium text-foreground/80 hover:text-foreground transition-colors">
-              সব সিরিজ
-            </Link>
-            <Link to="/genres" className="text-sm font-medium text-foreground/80 hover:text-foreground transition-colors">
-              জনরা
-            </Link>
-            <Link to="/pricing" className="text-sm font-medium text-foreground/80 hover:text-foreground transition-colors">
-              প্রিমিয়াম
-            </Link>
+            <Link to="/" className="text-sm font-medium text-foreground/80 hover:text-foreground transition-colors">হোম</Link>
+            <Link to="/series" className="text-sm font-medium text-foreground/80 hover:text-foreground transition-colors">সব সিরিজ</Link>
+            <Link to="/genres" className="text-sm font-medium text-foreground/80 hover:text-foreground transition-colors">জনরা</Link>
+            <Link to="/pricing" className="text-sm font-medium text-foreground/80 hover:text-foreground transition-colors">প্রিমিয়াম</Link>
           </div>
 
           <div className="flex items-center gap-3">
-            <AnimatePresence>
-              {isSearchOpen && (
-                <motion.input
-                  initial={{ width: 0, opacity: 0 }}
-                  animate={{ width: 200, opacity: 1 }}
-                  exit={{ width: 0, opacity: 0 }}
-                  type="text"
-                  placeholder="সার্চ করুন..."
-                  className="bg-secondary border-none rounded-lg px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                />
+            <div className="relative" ref={searchRef}>
+              <AnimatePresence>
+                {isSearchOpen && (
+                  <motion.input
+                    initial={{ width: 0, opacity: 0 }}
+                    animate={{ width: 200, opacity: 1 }}
+                    exit={{ width: 0, opacity: 0 }}
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setShowResults(true);
+                    }}
+                    placeholder="সার্চ করুন..."
+                    className="bg-secondary border-none rounded-lg px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    autoFocus
+                  />
+                )}
+              </AnimatePresence>
+
+              {showResults && filtered.length > 0 && isSearchOpen && (
+                <div className="absolute right-0 top-full mt-2 w-72 max-h-80 overflow-y-auto bg-card border border-border rounded-xl shadow-xl z-50">
+                  {filtered.map((s) => (
+                    <button
+                      key={s.id}
+                      onClick={() => handleSelect(s.id)}
+                      className="w-full flex items-center gap-3 p-3 hover:bg-secondary/50 transition-colors text-left"
+                    >
+                      <img src={s.thumbnail} alt={s.title} className="w-10 h-14 object-cover rounded-md" />
+                      <div>
+                        <p className="text-sm font-medium text-foreground line-clamp-1">{s.title}</p>
+                        <p className="text-[10px] text-muted-foreground">{s.genre.join(", ")}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
               )}
-            </AnimatePresence>
+
+              {showResults && searchQuery.trim() && filtered.length === 0 && isSearchOpen && (
+                <div className="absolute right-0 top-full mt-2 w-72 bg-card border border-border rounded-xl shadow-xl z-50 p-4 text-center text-sm text-muted-foreground">
+                  কোনো সিরিজ পাওয়া যায়নি
+                </div>
+              )}
+            </div>
+
             <button
-              onClick={() => setIsSearchOpen(!isSearchOpen)}
+              onClick={() => {
+                setIsSearchOpen(!isSearchOpen);
+                if (isSearchOpen) {
+                  setSearchQuery("");
+                  setShowResults(false);
+                }
+              }}
               className="p-2 rounded-lg text-foreground/70 hover:text-foreground hover:bg-secondary transition-colors"
             >
               <Search size={20} />
@@ -77,7 +138,6 @@ const Navbar = () => {
               <Link to="/series" className="text-sm font-medium text-foreground/80 py-2" onClick={() => setIsMenuOpen(false)}>সব সিরিজ</Link>
               <Link to="/genres" className="text-sm font-medium text-foreground/80 py-2" onClick={() => setIsMenuOpen(false)}>জনরা</Link>
               <Link to="/pricing" className="text-sm font-medium text-foreground/80 py-2" onClick={() => setIsMenuOpen(false)}>প্রিমিয়াম</Link>
-              
             </div>
           </motion.div>
         )}
