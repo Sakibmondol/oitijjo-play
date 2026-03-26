@@ -1,5 +1,6 @@
 import Navbar from "@/components/Navbar";
 import HeroBanner from "@/components/HeroBanner";
+import CategorySection from "@/components/CategorySection";
 import SeriesRow from "@/components/SeriesRow";
 import Footer from "@/components/Footer";
 import { useSeries } from "@/context/SeriesContext";
@@ -18,6 +19,7 @@ const Index = () => {
       <Navbar />
       <HeroBanner />
       <div className="-mt-4 relative z-10">
+        <CategorySection />
         {trendingSeries.length > 0 && <SeriesRow title="🔥 ট্রেন্ডিং" series={trendingSeries} viewAllLink="/series" />}
         <SeriesRow title="⭐ জনপ্রিয়" series={popularSeries} viewAllLink="/series" />
         <SeriesRow title="🆕 নতুন রিলিজ" series={latestSeries} viewAllLink="/series" />
