@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { ArrowLeft, Star, Play, Lock, Clock, Calendar, Download } from "lucide-react";
+import { ArrowLeft, Star, Play, Lock, Clock, Calendar, Download, ChevronDown } from "lucide-react";
 import { motion } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -10,7 +10,9 @@ const SeriesDetail = () => {
   const { id } = useParams();
   const { allSeries } = useSeries();
   const series = allSeries.find((s) => s.id === id);
+  const [selectedSeason, setSelectedSeason] = useState(0);
   const [selectedEpisode, setSelectedEpisode] = useState(0);
+  const [seasonDropdownOpen, setSeasonDropdownOpen] = useState(false);
 
   if (!series) {
     return (
@@ -23,7 +25,15 @@ const SeriesDetail = () => {
     );
   }
 
-  const currentEp = series.episodes[selectedEpisode];
+  const currentSeason = series.seasons[selectedSeason];
+  const currentEp = currentSeason?.episodes[selectedEpisode];
+  const totalEpisodes = series.seasons.reduce((sum, s) => sum + s.episodes.length, 0);
+
+  const handleSeasonChange = (index: number) => {
+    setSelectedSeason(index);
+    setSelectedEpisode(0);
+    setSeasonDropdownOpen(false);
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -37,34 +47,22 @@ const SeriesDetail = () => {
       </div>
 
       <div className="container mx-auto px-4 -mt-40 relative z-10">
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-        >
+        <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
           <Link to="/" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground mb-6 transition-colors">
             <ArrowLeft size={14} /> ফিরে যান
           </Link>
 
           <div className="flex flex-col md:flex-row gap-8">
             <div className="w-48 md:w-56 flex-shrink-0">
-              <img
-                src={series.thumbnail}
-                alt={series.title}
-                className="w-full aspect-[2/3] object-cover rounded-xl shadow-[var(--shadow-card)]"
-              />
+              <img src={series.thumbnail} alt={series.title} className="w-full aspect-[2/3] object-cover rounded-xl shadow-[var(--shadow-card)]" />
             </div>
 
             <div className="flex-1">
               <div className="flex items-center gap-3 mb-2 flex-wrap">
                 {series.genre.map((g) => (
-                  <span key={g} className="px-2 py-0.5 rounded bg-secondary text-secondary-foreground text-[10px] font-medium">
-                    {g}
-                  </span>
+                  <span key={g} className="px-2 py-0.5 rounded bg-secondary text-secondary-foreground text-[10px] font-medium">{g}</span>
                 ))}
-                <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                  series.status === "Running" ? "bg-green-500/20 text-green-400" : "bg-muted text-muted-foreground"
-                }`}>
+                <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${series.status === "Running" ? "bg-green-500/20 text-green-400" : "bg-muted text-muted-foreground"}`}>
                   {series.status === "Running" ? "চলমান" : "সম্পন্ন"}
                 </span>
               </div>
@@ -72,13 +70,10 @@ const SeriesDetail = () => {
               <h1 className="font-display text-4xl md:text-6xl text-foreground mb-3">{series.title}</h1>
 
               <div className="flex items-center gap-4 text-sm text-muted-foreground mb-4">
-                <span className="flex items-center gap-1">
-                  <Star size={14} className="fill-yellow-500 text-yellow-500" /> {series.rating}
-                </span>
-                <span className="flex items-center gap-1">
-                  <Calendar size={14} /> {new Date(series.releaseDate).toLocaleDateString("bn-BD")}
-                </span>
-                <span>{series.episodes.length} এপিসোড</span>
+                <span className="flex items-center gap-1"><Star size={14} className="fill-yellow-500 text-yellow-500" /> {series.rating}</span>
+                <span className="flex items-center gap-1"><Calendar size={14} /> {new Date(series.releaseDate).toLocaleDateString("bn-BD")}</span>
+                <span>{series.seasons.length} সিজন</span>
+                <span>{totalEpisodes} এপিসোড</span>
                 <span>{(series.views / 1000).toFixed(0)}K ভিউ</span>
               </div>
 
@@ -95,23 +90,59 @@ const SeriesDetail = () => {
             </div>
           </div>
 
-          {/* Episode Number Selector - OTT Style */}
+          {/* Season & Episode Selector - OTT Style */}
           <div className="mt-12">
-            <h2 className="font-display text-2xl md:text-3xl text-foreground mb-4">EPISODES</h2>
+            <div className="flex items-center justify-between mb-4">
+              {/* Season Dropdown */}
+              <div className="relative">
+                <button
+                  onClick={() => setSeasonDropdownOpen(!seasonDropdownOpen)}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-border bg-secondary text-foreground text-sm font-semibold hover:bg-secondary/80 transition-all"
+                >
+                  সিজন {currentSeason?.number} <ChevronDown size={16} className={`transition-transform ${seasonDropdownOpen ? "rotate-180" : ""}`} />
+                </button>
+                {seasonDropdownOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="absolute top-full left-0 mt-1 bg-card border border-border rounded-xl shadow-lg z-20 overflow-hidden min-w-[140px]"
+                  >
+                    {series.seasons.map((season, i) => (
+                      <button
+                        key={season.id}
+                        onClick={() => handleSeasonChange(i)}
+                        className={`w-full text-left px-4 py-2.5 text-sm transition-colors ${
+                          selectedSeason === i ? "bg-primary/10 text-primary font-semibold" : "text-foreground hover:bg-secondary"
+                        }`}
+                      >
+                        সিজন {season.number}
+                      </button>
+                    ))}
+                  </motion.div>
+                )}
+              </div>
 
-            {/* Episode number buttons */}
+              <span className="text-xs text-muted-foreground">
+                আপডেট {currentSeason?.episodes.length} এপিসোড
+              </span>
+            </div>
+
+            {/* Episode number buttons - like the reference screenshot */}
             <div className="flex flex-wrap gap-2 mb-6">
-              {series.episodes.map((ep, i) => (
+              {currentSeason?.episodes.map((ep, i) => (
                 <button
                   key={ep.id}
                   onClick={() => setSelectedEpisode(i)}
-                  className={`w-12 h-12 rounded-xl text-sm font-bold flex items-center justify-center transition-all ${
+                  className={`w-14 h-14 rounded-xl text-sm font-bold flex flex-col items-center justify-center transition-all ${
                     selectedEpisode === i
-                      ? "bg-primary text-primary-foreground scale-110 shadow-lg"
-                      : "bg-secondary text-foreground hover:bg-secondary/80"
+                      ? "bg-primary/10 border-2 border-primary text-primary scale-105"
+                      : "bg-secondary text-foreground hover:bg-secondary/80 border-2 border-transparent"
                   }`}
                 >
-                  {ep.number}
+                  <span>{ep.number}</span>
+                  {selectedEpisode === i && (
+                    <motion.div layoutId="ep-indicator" className="w-4 h-0.5 bg-primary rounded-full mt-0.5" />
+                  )}
                 </button>
               ))}
             </div>
@@ -123,7 +154,7 @@ const SeriesDetail = () => {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3 }}
-                className="glass rounded-2xl p-5 mb-4"
+                className="glass rounded-2xl p-5 mb-6"
               >
                 <div className="flex items-center gap-4">
                   <div className="relative w-40 md:w-52 aspect-video rounded-lg overflow-hidden flex-shrink-0">
@@ -134,7 +165,7 @@ const SeriesDetail = () => {
                   </div>
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xs text-muted-foreground font-mono">E{String(currentEp.number).padStart(2, "0")}</span>
+                      <span className="text-xs text-muted-foreground font-mono">S{String(currentSeason.number).padStart(2, "0")}E{String(currentEp.number).padStart(2, "0")}</span>
                       {currentEp.isPremium && <Lock size={12} className="text-yellow-500" />}
                       {currentEp.isPremium ? (
                         <span className="px-2 py-0.5 rounded bg-yellow-500/10 text-yellow-500 text-[10px] font-bold">PREMIUM</span>
@@ -163,12 +194,12 @@ const SeriesDetail = () => {
 
             {/* All Episodes List */}
             <div className="flex flex-col gap-3">
-              {series.episodes.map((ep, i) => (
+              {currentSeason?.episodes.map((ep, i) => (
                 <motion.div
                   key={ep.id}
                   initial={{ opacity: 0, x: -20 }}
                   animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: i * 0.1 }}
+                  transition={{ delay: i * 0.08 }}
                   onClick={() => setSelectedEpisode(i)}
                   className={`flex items-center gap-4 p-4 rounded-xl border transition-colors group cursor-pointer ${
                     selectedEpisode === i
@@ -176,6 +207,7 @@ const SeriesDetail = () => {
                       : "bg-card border-border hover:border-primary/30"
                   }`}
                 >
+                  <div className="w-8 text-center font-bold text-lg text-muted-foreground">{ep.number}</div>
                   <div className="relative w-28 md:w-36 aspect-video rounded-lg overflow-hidden flex-shrink-0">
                     <img src={ep.thumbnail} alt={ep.title} className="w-full h-full object-cover" loading="lazy" />
                     <div className="absolute inset-0 flex items-center justify-center bg-background/40 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -184,7 +216,7 @@ const SeriesDetail = () => {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground font-mono">E{String(ep.number).padStart(2, "0")}</span>
+                      <span className="text-xs text-muted-foreground font-mono">S{String(currentSeason.number).padStart(2, "0")}E{String(ep.number).padStart(2, "0")}</span>
                       {ep.isPremium && <Lock size={12} className="text-yellow-500" />}
                     </div>
                     <h3 className="text-sm font-medium text-foreground truncate">{ep.title}</h3>
@@ -193,13 +225,9 @@ const SeriesDetail = () => {
                     </span>
                   </div>
                   {ep.isPremium ? (
-                    <span className="px-3 py-1 rounded-lg bg-yellow-500/10 text-yellow-500 text-[10px] font-bold hidden sm:block">
-                      PREMIUM
-                    </span>
+                    <span className="px-3 py-1 rounded-lg bg-yellow-500/10 text-yellow-500 text-[10px] font-bold hidden sm:block">PREMIUM</span>
                   ) : (
-                    <span className="px-3 py-1 rounded-lg bg-green-500/10 text-green-400 text-[10px] font-bold hidden sm:block">
-                      FREE
-                    </span>
+                    <span className="px-3 py-1 rounded-lg bg-green-500/10 text-green-400 text-[10px] font-bold hidden sm:block">FREE</span>
                   )}
                 </motion.div>
               ))}

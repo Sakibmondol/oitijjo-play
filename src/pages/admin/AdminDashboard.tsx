@@ -28,7 +28,7 @@ const AdminDashboard = () => {
   };
 
   const totalViews = allSeries.reduce((sum, s) => sum + s.views, 0);
-  const totalEpisodes = allSeries.reduce((sum, s) => sum + s.episodes.length, 0);
+  const totalEpisodes = allSeries.reduce((sum, s) => sum + s.seasons.reduce((sSum, season) => sSum + season.episodes.length, 0), 0);
 
   const stats = [
     { label: "মোট সিরিজ", value: allSeries.length, icon: Film, color: "text-primary" },
