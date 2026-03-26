@@ -6,6 +6,14 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Index from "./pages/Index.tsx";
 import SeriesDetail from "./pages/SeriesDetail.tsx";
 import NotFound from "./pages/NotFound.tsx";
+import AdminLogin from "./pages/admin/AdminLogin.tsx";
+import AdminDashboard from "./pages/admin/AdminDashboard.tsx";
+import AdminSeries from "./pages/admin/AdminSeries.tsx";
+import AdminSeriesAdd from "./pages/admin/AdminSeriesAdd.tsx";
+import AdminUsers from "./pages/admin/AdminUsers.tsx";
+import AdminFeedback from "./pages/admin/AdminFeedback.tsx";
+import AdminNotifications from "./pages/admin/AdminNotifications.tsx";
+import AdminEarnings from "./pages/admin/AdminEarnings.tsx";
 
 const queryClient = new QueryClient();
 
