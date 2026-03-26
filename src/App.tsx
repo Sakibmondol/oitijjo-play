@@ -11,6 +11,7 @@ import AdminLogin from "./pages/admin/AdminLogin.tsx";
 import AdminDashboard from "./pages/admin/AdminDashboard.tsx";
 import AdminSeries from "./pages/admin/AdminSeries.tsx";
 import AdminSeriesAdd from "./pages/admin/AdminSeriesAdd.tsx";
+import AdminSeriesEdit from "./pages/admin/AdminSeriesEdit.tsx";
 import AdminUsers from "./pages/admin/AdminUsers.tsx";
 import AdminFeedback from "./pages/admin/AdminFeedback.tsx";
 import AdminNotifications from "./pages/admin/AdminNotifications.tsx";
