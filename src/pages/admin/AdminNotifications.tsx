@@ -1,24 +1,51 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Send, Bell } from "lucide-react";
+import { ArrowLeft, Send, Bell, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { seriesData } from "@/data/series";
+import { supabase } from "@/integrations/supabase/client";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 const AdminNotifications = () => {
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
-  const [selectedSeries, setSelectedSeries] = useState("");
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
-  const handleSend = (e: React.FormEvent) => {
+  const { data: notifications = [] } = useQuery({
+    queryKey: ["admin-notifications"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("notifications")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
+    const { error } = await supabase.from("notifications").insert({
+      title,
+      message,
+      sent_count: 0,
+    });
+    if (error) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+      return;
+    }
     toast({
       title: "নোটিফিকেশন পাঠানো হয়েছে! ✅",
-      description: `"${title}" সফলভাবে সব ইউজারদের কাছে পাঠানো হয়েছে।`,
+      description: `"${title}" সফলভাবে পাঠানো হয়েছে।`,
     });
     setTitle("");
     setMessage("");
-    setSelectedSeries("");
+    queryClient.invalidateQueries({ queryKey: ["admin-notifications"] });
+  };
+
+  const handleDelete = async (id: string) => {
+    await supabase.from("notifications").delete().eq("id", id);
+    queryClient.invalidateQueries({ queryKey: ["admin-notifications"] });
   };
 
   return (
@@ -32,20 +59,6 @@ const AdminNotifications = () => {
 
       <div className="p-4 lg:p-8 max-w-2xl">
         <form onSubmit={handleSend} className="glass rounded-2xl p-6 space-y-5">
-          <div>
-            <label className="block text-sm font-medium mb-2">সিরিজ সিলেক্ট করুন</label>
-            <select
-              value={selectedSeries}
-              onChange={(e) => setSelectedSeries(e.target.value)}
-              className="w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-            >
-              <option value="">সব ইউজার</option>
-              {seriesData.map((s) => (
-                <option key={s.id} value={s.id}>{s.title}</option>
-              ))}
-            </select>
-          </div>
-
           <div>
             <label className="block text-sm font-medium mb-2">নোটিফিকেশন টাইটেল</label>
             <input
@@ -79,26 +92,29 @@ const AdminNotifications = () => {
           </button>
         </form>
 
-        {/* Recent Notifications */}
         <div className="mt-8">
           <h3 className="font-display text-xl tracking-wide mb-4">সাম্প্রতিক নোটিফিকেশন</h3>
           <div className="space-y-3">
-            {[
-              { title: "নতুন এপিসোড: ছায়া পর্ব ৫", date: "2026-03-25", count: 1200 },
-              { title: "প্রিমিয়াম অফার: ৫০% ছাড়!", date: "2026-03-20", count: 3500 },
-              { title: "নতুন সিরিজ: নক্ষত্রলোক", date: "2026-03-15", count: 2800 },
-            ].map((notif, i) => (
-              <div key={i} className="glass rounded-xl p-4 flex items-center justify-between">
+            {notifications.map((notif) => (
+              <div key={notif.id} className="glass rounded-xl p-4 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <Bell className="text-primary" size={18} />
                   <div>
                     <p className="text-sm font-medium">{notif.title}</p>
-                    <p className="text-xs text-muted-foreground">{notif.date}</p>
+                    <p className="text-xs text-muted-foreground">{notif.message}</p>
+                    <p className="text-[10px] text-muted-foreground mt-1">
+                      {new Date(notif.created_at).toLocaleDateString("bn-BD")}
+                    </p>
                   </div>
                 </div>
-                <span className="text-xs text-muted-foreground">{notif.count} জনকে পাঠানো</span>
+                <button onClick={() => handleDelete(notif.id)} className="text-destructive hover:opacity-70">
+                  <Trash2 size={16} />
+                </button>
               </div>
             ))}
+            {notifications.length === 0 && (
+              <p className="text-sm text-muted-foreground text-center py-4">কোনো নোটিফিকেশন নেই</p>
+            )}
           </div>
         </div>
       </div>
