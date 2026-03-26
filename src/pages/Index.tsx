@@ -5,7 +5,7 @@ import Footer from "@/components/Footer";
 import { useSeries } from "@/context/SeriesContext";
 
 const Index = () => {
-  const { allSeries } = useSeries();
+  const { allSeries, isLoading } = useSeries();
   const trendingSeries = allSeries.filter((s) => s.isTrending);
   const popularSeries = [...allSeries].sort((a, b) => b.views - a.views);
   const latestSeries = [...allSeries].sort(

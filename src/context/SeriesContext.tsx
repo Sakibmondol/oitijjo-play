@@ -1,53 +1,215 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { seriesData as initialData, Series, Episode } from "@/data/series";
+import { createContext, useContext, ReactNode } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import type { Series, Season, Episode } from "@/data/series";
 
 interface SeriesContextType {
   allSeries: Series[];
-  addSeries: (series: Series) => void;
-  deleteSeries: (id: string) => void;
-  updateSeries: (id: string, updated: Partial<Series>) => void;
+  isLoading: boolean;
+  addSeries: (series: Omit<Series, "id">) => Promise<string>;
+  deleteSeries: (id: string) => Promise<void>;
+  updateSeries: (id: string, updated: Partial<Series>) => Promise<void>;
+  refetch: () => void;
 }
-
-const STORAGE_KEY = "cinestream_series_data";
-
-const loadFromStorage = (): Series[] => {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
-      return JSON.parse(stored);
-    }
-  } catch (e) {
-    console.error("Failed to load series from storage:", e);
-  }
-  return initialData;
-};
 
 const SeriesContext = createContext<SeriesContextType | undefined>(undefined);
 
+// Helper to fetch full series with seasons and episodes
+async function fetchAllSeries(): Promise<Series[]> {
+  const { data: seriesRows, error: sErr } = await supabase
+    .from("series")
+    .select("*")
+    .order("created_at", { ascending: false });
+  if (sErr) throw sErr;
+
+  const { data: seasonRows, error: seErr } = await supabase
+    .from("seasons")
+    .select("*")
+    .order("number");
+  if (seErr) throw seErr;
+
+  const { data: episodeRows, error: epErr } = await supabase
+    .from("episodes")
+    .select("*")
+    .order("number");
+  if (epErr) throw epErr;
+
+  return (seriesRows || []).map((s) => {
+    const seasons: Season[] = (seasonRows || [])
+      .filter((se) => se.series_id === s.id)
+      .map((se) => ({
+        id: se.id,
+        number: se.number,
+        title: se.title,
+        episodes: (episodeRows || [])
+          .filter((ep) => ep.season_id === se.id)
+          .map((ep) => ({
+            id: ep.id,
+            number: ep.number,
+            title: ep.title,
+            duration: ep.duration,
+            thumbnail: s.thumbnail || "/placeholder.svg",
+            isPremium: ep.is_premium,
+            videoUrl: ep.video_url || undefined,
+          })),
+      }));
+
+    return {
+      id: s.id,
+      title: s.title,
+      description: s.description,
+      thumbnail: s.thumbnail || "/placeholder.svg",
+      genre: s.genre || [],
+      rating: Number(s.rating),
+      releaseDate: s.release_date,
+      status: s.status as "Running" | "Completed",
+      views: s.views,
+      isTrending: s.is_trending,
+      seasons,
+    };
+  });
+}
+
 export const SeriesProvider = ({ children }: { children: ReactNode }) => {
-  const [allSeries, setAllSeries] = useState<Series[]>(loadFromStorage);
+  const queryClient = useQueryClient();
 
-  // Persist to localStorage on every change
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(allSeries));
-  }, [allSeries]);
+  const { data: allSeries = [], isLoading, refetch } = useQuery({
+    queryKey: ["series"],
+    queryFn: fetchAllSeries,
+  });
 
-  const addSeries = (series: Series) => {
-    setAllSeries((prev) => [series, ...prev]);
+  // Realtime subscription
+  const channelRef = useQuery({
+    queryKey: ["series-realtime-setup"],
+    queryFn: () => {
+      const channel = supabase
+        .channel("series-changes")
+        .on("postgres_changes", { event: "*", schema: "public", table: "series" }, () => {
+          queryClient.invalidateQueries({ queryKey: ["series"] });
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "seasons" }, () => {
+          queryClient.invalidateQueries({ queryKey: ["series"] });
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "episodes" }, () => {
+          queryClient.invalidateQueries({ queryKey: ["series"] });
+        })
+        .subscribe();
+      return true;
+    },
+    staleTime: Infinity,
+  });
+
+  const addSeries = async (series: Omit<Series, "id">): Promise<string> => {
+    // Insert series
+    const { data: newSeries, error: sErr } = await supabase
+      .from("series")
+      .insert({
+        title: series.title,
+        description: series.description,
+        thumbnail: series.thumbnail,
+        genre: series.genre,
+        rating: series.rating,
+        release_date: series.releaseDate,
+        status: series.status,
+        views: series.views || 0,
+        is_trending: series.isTrending || false,
+      })
+      .select()
+      .single();
+    if (sErr) throw sErr;
+
+    // Insert seasons and episodes
+    for (const season of series.seasons) {
+      const { data: newSeason, error: seErr } = await supabase
+        .from("seasons")
+        .insert({
+          series_id: newSeries.id,
+          number: season.number,
+          title: season.title,
+        })
+        .select()
+        .single();
+      if (seErr) throw seErr;
+
+      if (season.episodes.length > 0) {
+        const epInserts = season.episodes.map((ep) => ({
+          season_id: newSeason.id,
+          number: ep.number,
+          title: ep.title,
+          duration: ep.duration,
+          thumbnail: ep.thumbnail || "",
+          is_premium: ep.isPremium,
+          video_url: ep.videoUrl || "",
+        }));
+        const { error: epErr } = await supabase.from("episodes").insert(epInserts);
+        if (epErr) throw epErr;
+      }
+    }
+
+    queryClient.invalidateQueries({ queryKey: ["series"] });
+    return newSeries.id;
   };
 
-  const deleteSeries = (id: string) => {
-    setAllSeries((prev) => prev.filter((s) => s.id !== id));
+  const deleteSeries = async (id: string) => {
+    const { error } = await supabase.from("series").delete().eq("id", id);
+    if (error) throw error;
+    queryClient.invalidateQueries({ queryKey: ["series"] });
   };
 
-  const updateSeries = (id: string, updated: Partial<Series>) => {
-    setAllSeries((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, ...updated } : s))
-    );
+  const updateSeries = async (id: string, updated: Partial<Series>) => {
+    // Update series table
+    const seriesUpdate: Record<string, unknown> = {};
+    if (updated.title !== undefined) seriesUpdate.title = updated.title;
+    if (updated.description !== undefined) seriesUpdate.description = updated.description;
+    if (updated.thumbnail !== undefined) seriesUpdate.thumbnail = updated.thumbnail;
+    if (updated.genre !== undefined) seriesUpdate.genre = updated.genre;
+    if (updated.rating !== undefined) seriesUpdate.rating = updated.rating;
+    if (updated.releaseDate !== undefined) seriesUpdate.release_date = updated.releaseDate;
+    if (updated.status !== undefined) seriesUpdate.status = updated.status;
+
+    if (Object.keys(seriesUpdate).length > 0) {
+      const { error } = await supabase.from("series").update(seriesUpdate).eq("id", id);
+      if (error) throw error;
+    }
+
+    // If seasons are updated, delete old and re-insert
+    if (updated.seasons) {
+      // Delete existing seasons (cascade deletes episodes)
+      await supabase.from("seasons").delete().eq("series_id", id);
+
+      for (const season of updated.seasons) {
+        const { data: newSeason, error: seErr } = await supabase
+          .from("seasons")
+          .insert({
+            series_id: id,
+            number: season.number,
+            title: season.title,
+          })
+          .select()
+          .single();
+        if (seErr) throw seErr;
+
+        if (season.episodes.length > 0) {
+          const epInserts = season.episodes.map((ep) => ({
+            season_id: newSeason.id,
+            number: ep.number,
+            title: ep.title,
+            duration: ep.duration,
+            thumbnail: ep.thumbnail || "",
+            is_premium: ep.isPremium,
+            video_url: ep.videoUrl || "",
+          }));
+          const { error: epErr } = await supabase.from("episodes").insert(epInserts);
+          if (epErr) throw epErr;
+        }
+      }
+    }
+
+    queryClient.invalidateQueries({ queryKey: ["series"] });
   };
 
   return (
-    <SeriesContext.Provider value={{ allSeries, addSeries, deleteSeries, updateSeries }}>
+    <SeriesContext.Provider value={{ allSeries, isLoading, addSeries, deleteSeries, updateSeries, refetch }}>
       {children}
     </SeriesContext.Provider>
   );
