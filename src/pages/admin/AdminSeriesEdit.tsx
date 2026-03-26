@@ -5,18 +5,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useSeries } from "@/context/SeriesContext";
 import type { Season } from "@/data/series";
 
-interface EpisodeForm {
-  title: string;
-  duration: string;
-  isPremium: boolean;
-  videoUrl: string;
-}
-
-interface SeasonForm {
-  title: string;
-  episodes: EpisodeForm[];
-  isOpen: boolean;
-}
+interface EpisodeForm { title: string; duration: string; isPremium: boolean; videoUrl: string; }
+interface SeasonForm { title: string; episodes: EpisodeForm[]; isOpen: boolean; }
 
 const AdminSeriesEdit = () => {
   const { id } = useParams();
@@ -25,184 +15,129 @@ const AdminSeriesEdit = () => {
   const { allSeries, updateSeries } = useSeries();
   const series = allSeries.find((s) => s.id === id);
   const [saving, setSaving] = useState(false);
-
   const [title, setTitle] = useState("");
   const [genre, setGenre] = useState("");
   const [releaseDate, setReleaseDate] = useState("");
   const [status, setStatus] = useState<"Running" | "Completed">("Running");
   const [rating, setRating] = useState("");
   const [description, setDescription] = useState("");
+  const [thumbnailUrl, setThumbnailUrl] = useState("");
   const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(null);
   const [seasons, setSeasons] = useState<SeasonForm[]>([]);
-  const [thumbnailUrl, setThumbnailUrl] = useState("");
 
   useEffect(() => {
     if (!series) return;
-    setTitle(series.title);
-    setGenre(series.genre.join(", "));
-    setReleaseDate(series.releaseDate);
-    setStatus(series.status);
-    setRating(String(series.rating));
-    setDescription(series.description);
-    setThumbnailPreview(series.thumbnail);
-    setThumbnailUrl(series.thumbnail || "");
-    setSeasons(series.seasons.map((s) => ({
-      title: s.title,
-      isOpen: false,
-      episodes: s.episodes.map((ep) => ({
-        title: ep.title, duration: ep.duration, isPremium: ep.isPremium, videoUrl: ep.videoUrl || "",
-      })),
-    })));
+    setTitle(series.title); setGenre(series.genre.join(", ")); setReleaseDate(series.releaseDate);
+    setStatus(series.status); setRating(String(series.rating)); setDescription(series.description);
+    setThumbnailPreview(series.thumbnail); setThumbnailUrl(series.thumbnail || "");
+    setSeasons(series.seasons.map((s) => ({ title: s.title, isOpen: false, episodes: s.episodes.map((ep) => ({ title: ep.title, duration: ep.duration, isPremium: ep.isPremium, videoUrl: ep.videoUrl || "" })) })));
   }, [series]);
 
-  if (!series) {
-    return <div className="min-h-screen bg-background flex items-center justify-center"><p className="text-muted-foreground">সিরিজ পাওয়া যায়নি</p></div>;
-  }
+  if (!series) return <div className="min-h-screen bg-background flex items-center justify-center"><p className="text-muted-foreground text-sm">সিরিজ পাওয়া যায়নি</p></div>;
 
-  const addSeason = () => {
-    setSeasons([...seasons, { title: `সিজন ${seasons.length + 1}`, isOpen: true, episodes: [{ title: "", duration: "", isPremium: false, videoUrl: "" }] }]);
-  };
-
-  const removeSeason = (sIndex: number) => {
-    if (seasons.length <= 1) return;
-    setSeasons(seasons.filter((_, i) => i !== sIndex));
-  };
-
-  const toggleSeason = (sIndex: number) => {
-    setSeasons(seasons.map((s, i) => (i === sIndex ? { ...s, isOpen: !s.isOpen } : s)));
-  };
-
-  const updateSeasonTitle = (sIndex: number, value: string) => {
-    setSeasons(seasons.map((s, i) => (i === sIndex ? { ...s, title: value } : s)));
-  };
-
-  const addEpisode = (sIndex: number) => {
-    setSeasons(seasons.map((s, i) => i === sIndex ? { ...s, episodes: [...s.episodes, { title: "", duration: "", isPremium: false, videoUrl: "" }] } : s));
-  };
-
-  const removeEpisode = (sIndex: number, eIndex: number) => {
-    setSeasons(seasons.map((s, i) => i === sIndex ? { ...s, episodes: s.episodes.filter((_, j) => j !== eIndex) } : s));
-  };
-
-  const updateEpisode = (sIndex: number, eIndex: number, field: string, value: string | boolean) => {
-    setSeasons(seasons.map((s, i) => i === sIndex ? { ...s, episodes: s.episodes.map((ep, j) => j === eIndex ? { ...ep, [field]: value } : ep) } : s));
-  };
-
+  const addSeason = () => setSeasons([...seasons, { title: `সিজন ${seasons.length + 1}`, isOpen: true, episodes: [{ title: "", duration: "", isPremium: false, videoUrl: "" }] }]);
+  const removeSeason = (i: number) => { if (seasons.length > 1) setSeasons(seasons.filter((_, j) => j !== i)); };
+  const toggleSeason = (i: number) => setSeasons(seasons.map((s, j) => j === i ? { ...s, isOpen: !s.isOpen } : s));
+  const updateSeasonTitle = (i: number, v: string) => setSeasons(seasons.map((s, j) => j === i ? { ...s, title: v } : s));
+  const addEpisode = (si: number) => setSeasons(seasons.map((s, i) => i === si ? { ...s, episodes: [...s.episodes, { title: "", duration: "", isPremium: false, videoUrl: "" }] } : s));
+  const removeEpisode = (si: number, ei: number) => setSeasons(seasons.map((s, i) => i === si ? { ...s, episodes: s.episodes.filter((_, j) => j !== ei) } : s));
+  const updateEpisode = (si: number, ei: number, field: string, value: string | boolean) => setSeasons(seasons.map((s, i) => i === si ? { ...s, episodes: s.episodes.map((ep, j) => j === ei ? { ...ep, [field]: value } : ep) } : s));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-
     try {
-      const builtSeasons: Season[] = seasons.map((s, sIndex) => ({
-        id: `temp-${sIndex}`,
-        number: sIndex + 1,
-        title: s.title || `সিজন ${sIndex + 1}`,
-        episodes: s.episodes.filter((ep) => ep.title).map((ep, eIndex) => ({
-          id: `temp-${sIndex}-${eIndex}`,
-          number: eIndex + 1,
-          title: ep.title,
-          duration: ep.duration || "0 min",
-          thumbnail: thumbnailPreview || series.thumbnail,
-          isPremium: ep.isPremium,
-          videoUrl: ep.videoUrl || undefined,
+      const builtSeasons: Season[] = seasons.map((s, si) => ({
+        id: `temp-${si}`, number: si + 1, title: s.title || `সিজন ${si + 1}`,
+        episodes: s.episodes.filter((ep) => ep.title).map((ep, ei) => ({
+          id: `temp-${si}-${ei}`, number: ei + 1, title: ep.title, duration: ep.duration || "0 min",
+          thumbnail: thumbnailPreview || series.thumbnail, isPremium: ep.isPremium, videoUrl: ep.videoUrl || undefined,
         })),
       }));
-
-      await updateSeries(series.id, {
-        title, description,
-        thumbnail: thumbnailUrl || series.thumbnail,
-        genre: genre.split(",").map((g) => g.trim()).filter(Boolean),
-        rating: parseFloat(rating) || 0,
-        releaseDate, status,
-        seasons: builtSeasons,
-      });
-
-      toast({ title: "সিরিজ আপডেট হয়েছে! ✅", description: `"${title}" সফলভাবে আপডেট করা হয়েছে।` });
+      await updateSeries(series.id, { title, description, thumbnail: thumbnailUrl || series.thumbnail, genre: genre.split(",").map((g) => g.trim()).filter(Boolean), rating: parseFloat(rating) || 0, releaseDate, status, seasons: builtSeasons });
+      toast({ title: "আপডেট হয়েছে! ✅", description: `"${title}" সফলভাবে আপডেট হয়েছে।` });
       navigate("/admin/series");
     } catch {
       toast({ title: "ত্রুটি!", description: "আপডেট করতে সমস্যা হয়েছে।", variant: "destructive" });
-    } finally {
-      setSaving(false);
-    }
+    } finally { setSaving(false); }
   };
 
-  const inputClass = "w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary";
-  const smallInputClass = "bg-secondary border border-border rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary";
+  const inp = "w-full bg-secondary border border-border rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary";
+  const sinp = "bg-secondary border border-border rounded-lg px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary";
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-40 glass border-b border-border px-4 lg:px-8 py-4 flex items-center gap-3">
-        <Link to="/admin/series" className="text-muted-foreground hover:text-foreground"><ArrowLeft size={20} /></Link>
-        <h2 className="font-display text-2xl tracking-wide">সিরিজ এডিট করুন</h2>
+      <header className="sticky top-0 z-40 glass border-b border-border px-4 py-3 flex items-center gap-2">
+        <Link to="/admin/series" className="text-muted-foreground hover:text-foreground"><ArrowLeft size={18} /></Link>
+        <h2 className="font-display text-lg tracking-wide">সিরিজ এডিট</h2>
       </header>
 
-      <div className="p-4 lg:p-8 max-w-3xl">
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="glass rounded-2xl p-6 space-y-4">
-            <h3 className="font-display text-lg">সিরিজের তথ্য</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div><label className="block text-sm font-medium mb-1.5">সিরিজের নাম</label><input required type="text" value={title} onChange={(e) => setTitle(e.target.value)} className={inputClass} /></div>
-              <div><label className="block text-sm font-medium mb-1.5">জনরা</label><input required type="text" value={genre} onChange={(e) => setGenre(e.target.value)} className={inputClass} /></div>
-              <div><label className="block text-sm font-medium mb-1.5">রিলিজ তারিখ</label><input required type="date" value={releaseDate} onChange={(e) => setReleaseDate(e.target.value)} className={inputClass} /></div>
-              <div><label className="block text-sm font-medium mb-1.5">স্ট্যাটাস</label><select value={status} onChange={(e) => setStatus(e.target.value as "Running" | "Completed")} className={inputClass}><option value="Running">চলমান</option><option value="Completed">সম্পন্ন</option></select></div>
-              <div><label className="block text-sm font-medium mb-1.5">রেটিং</label><input required type="number" step="0.1" min="0" max="5" value={rating} onChange={(e) => setRating(e.target.value)} className={inputClass} /></div>
+      <div className="p-3 lg:p-6 max-w-2xl">
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="glass rounded-xl p-4 space-y-3">
+            <h3 className="font-display text-sm">সিরিজের তথ্য</h3>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div><label className="block text-[10px] font-medium mb-1">নাম</label><input required type="text" value={title} onChange={(e) => setTitle(e.target.value)} className={inp} /></div>
+              <div><label className="block text-[10px] font-medium mb-1">জনরা</label><input required type="text" value={genre} onChange={(e) => setGenre(e.target.value)} className={inp} /></div>
+              <div><label className="block text-[10px] font-medium mb-1">তারিখ</label><input required type="date" value={releaseDate} onChange={(e) => setReleaseDate(e.target.value)} className={inp} /></div>
+              <div><label className="block text-[10px] font-medium mb-1">স্ট্যাটাস</label><select value={status} onChange={(e) => setStatus(e.target.value as "Running" | "Completed")} className={inp}><option value="Running">চলমান</option><option value="Completed">সম্পন্ন</option></select></div>
+              <div><label className="block text-[10px] font-medium mb-1">রেটিং</label><input required type="number" step="0.1" min="0" max="5" value={rating} onChange={(e) => setRating(e.target.value)} className={inp} /></div>
             </div>
-            <div><label className="block text-sm font-medium mb-1.5">বর্ণনা</label><textarea required rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className={`${inputClass} resize-none`} /></div>
+            <div><label className="block text-[10px] font-medium mb-1">বর্ণনা</label><textarea required rows={2} value={description} onChange={(e) => setDescription(e.target.value)} className={`${inp} resize-none`} /></div>
             <div>
-              <label className="block text-sm font-medium mb-1.5">থাম্বনেইল ইমেজ লিংক</label>
-              <input type="url" placeholder="https://example.com/image.jpg" value={thumbnailUrl} onChange={(e) => { setThumbnailUrl(e.target.value); setThumbnailPreview(e.target.value); }} className={inputClass} />
-              {thumbnailUrl && <img src={thumbnailUrl} alt="Preview" className="mt-3 w-32 h-20 object-cover rounded-lg" onError={(e) => (e.currentTarget.style.display = 'none')} onLoad={(e) => (e.currentTarget.style.display = 'block')} />}
+              <label className="block text-[10px] font-medium mb-1">থাম্বনেইল লিংক</label>
+              <input type="url" placeholder="https://example.com/image.jpg" value={thumbnailUrl} onChange={(e) => { setThumbnailUrl(e.target.value); setThumbnailPreview(e.target.value); }} className={inp} />
+              {thumbnailUrl && <img src={thumbnailUrl} alt="Preview" className="mt-2 w-20 h-12 object-cover rounded" onError={(e) => (e.currentTarget.style.display = 'none')} onLoad={(e) => (e.currentTarget.style.display = 'block')} />}
             </div>
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-lg">সিজন ও এপিসোড</h3>
-              <button type="button" onClick={addSeason} className="flex items-center gap-1.5 text-sm text-primary hover:underline font-medium"><Plus size={14} /> নতুন সিজন যোগ করুন</button>
+              <h3 className="font-display text-sm">সিজন ও এপিসোড</h3>
+              <button type="button" onClick={addSeason} className="flex items-center gap-1 text-[10px] text-primary hover:underline font-medium"><Plus size={12} /> সিজন</button>
             </div>
 
-            {seasons.map((season, sIndex) => (
-              <div key={sIndex} className="glass rounded-2xl overflow-hidden">
-                <div className="flex items-center justify-between p-4 cursor-pointer hover:bg-secondary/30 transition-colors" onClick={() => toggleSeason(sIndex)}>
-                  <div className="flex items-center gap-3">
-                    {season.isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-                    <input type="text" value={season.title} onChange={(e) => { e.stopPropagation(); updateSeasonTitle(sIndex, e.target.value); }} onClick={(e) => e.stopPropagation()} className="bg-transparent text-foreground font-semibold text-sm focus:outline-none border-b border-transparent focus:border-primary" />
-                    <span className="text-xs text-muted-foreground">({season.episodes.length} এপিসোড)</span>
+            {seasons.map((season, si) => (
+              <div key={si} className="glass rounded-xl overflow-hidden">
+                <div className="flex items-center justify-between p-3 cursor-pointer hover:bg-secondary/30 transition-colors" onClick={() => toggleSeason(si)}>
+                  <div className="flex items-center gap-2">
+                    {season.isOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    <input type="text" value={season.title} onChange={(e) => { e.stopPropagation(); updateSeasonTitle(si, e.target.value); }} onClick={(e) => e.stopPropagation()} className="bg-transparent text-foreground font-semibold text-xs focus:outline-none border-b border-transparent focus:border-primary w-20" />
+                    <span className="text-[10px] text-muted-foreground">({season.episodes.length})</span>
                   </div>
                   {seasons.length > 1 && (
-                    <button type="button" onClick={(e) => { e.stopPropagation(); removeSeason(sIndex); }} className="text-destructive hover:bg-destructive/10 p-1.5 rounded-lg"><Trash2 size={14} /></button>
+                    <button type="button" onClick={(e) => { e.stopPropagation(); removeSeason(si); }} className="text-destructive hover:bg-destructive/10 p-1 rounded"><Trash2 size={12} /></button>
                   )}
                 </div>
                 {season.isOpen && (
-                  <div className="p-4 pt-0 space-y-3">
-                    {season.episodes.map((ep, eIndex) => (
-                      <div key={eIndex} className="bg-secondary/50 rounded-xl p-4 space-y-3">
+                  <div className="px-3 pb-3 space-y-2">
+                    {season.episodes.map((ep, ei) => (
+                      <div key={ei} className="bg-secondary/50 rounded-lg p-2.5 space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-sm font-medium text-primary">এপিসোড {eIndex + 1}</span>
+                          <span className="text-[10px] font-medium text-primary">EP {ei + 1}</span>
                           {season.episodes.length > 1 && (
-                            <button type="button" onClick={() => removeEpisode(sIndex, eIndex)} className="text-destructive hover:bg-destructive/10 p-1 rounded-lg"><Trash2 size={14} /></button>
+                            <button type="button" onClick={() => removeEpisode(si, ei)} className="text-destructive p-0.5"><Trash2 size={10} /></button>
                           )}
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                          <input type="text" placeholder="এপিসোডের নাম" value={ep.title} onChange={(e) => updateEpisode(sIndex, eIndex, "title", e.target.value)} className={smallInputClass} />
-                          <input type="text" placeholder="সময়কাল (45 min)" value={ep.duration} onChange={(e) => updateEpisode(sIndex, eIndex, "duration", e.target.value)} className={smallInputClass} />
-                          <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
-                            <input type="checkbox" checked={ep.isPremium} onChange={(e) => updateEpisode(sIndex, eIndex, "isPremium", e.target.checked)} className="accent-primary" /> প্রিমিয়াম
+                        <div className="grid grid-cols-3 gap-2">
+                          <input type="text" placeholder="নাম" value={ep.title} onChange={(e) => updateEpisode(si, ei, "title", e.target.value)} className={sinp} />
+                          <input type="text" placeholder="45 min" value={ep.duration} onChange={(e) => updateEpisode(si, ei, "duration", e.target.value)} className={sinp} />
+                          <label className="flex items-center gap-1 text-[10px] text-muted-foreground cursor-pointer">
+                            <input type="checkbox" checked={ep.isPremium} onChange={(e) => updateEpisode(si, ei, "isPremium", e.target.checked)} className="accent-primary w-3 h-3" /> Premium
                           </label>
                         </div>
-                        <input type="text" placeholder="ভিডিও লিংক / স্ট্রিমিং URL" value={ep.videoUrl} onChange={(e) => updateEpisode(sIndex, eIndex, "videoUrl", e.target.value)} className={`w-full ${smallInputClass}`} />
+                        <input type="text" placeholder="ভিডিও লিংক URL" value={ep.videoUrl} onChange={(e) => updateEpisode(si, ei, "videoUrl", e.target.value)} className={`w-full ${sinp}`} />
                       </div>
                     ))}
-                    <button type="button" onClick={() => addEpisode(sIndex)} className="flex items-center gap-1.5 text-sm text-primary hover:underline w-full justify-center py-2"><Plus size={14} /> এপিসোড যোগ করুন</button>
+                    <button type="button" onClick={() => addEpisode(si)} className="flex items-center gap-1 text-[10px] text-primary hover:underline w-full justify-center py-1.5"><Plus size={11} /> এপিসোড</button>
                   </div>
                 )}
               </div>
             ))}
           </div>
 
-          <button type="submit" disabled={saving} className="w-full flex items-center justify-center gap-2 bg-primary text-primary-foreground font-semibold py-3 rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50">
-            <Save size={18} /> {saving ? "সেভ হচ্ছে..." : "আপডেট সেভ করুন"}
+          <button type="submit" disabled={saving} className="w-full flex items-center justify-center gap-1.5 bg-primary text-primary-foreground font-semibold py-2.5 rounded-xl text-xs hover:opacity-90 transition-opacity disabled:opacity-50">
+            <Save size={14} /> {saving ? "সেভ হচ্ছে..." : "আপডেট সেভ করুন"}
           </button>
         </form>
       </div>
