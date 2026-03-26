@@ -12,6 +12,14 @@ export interface Episode {
   duration: string;
   thumbnail: string;
   isPremium: boolean;
+  videoUrl?: string;
+}
+
+export interface Season {
+  id: string;
+  number: number;
+  title: string;
+  episodes: Episode[];
 }
 
 export interface Series {
@@ -23,9 +31,11 @@ export interface Series {
   rating: number;
   releaseDate: string;
   status: "Running" | "Completed";
-  episodes: Episode[];
+  seasons: Season[];
   views: number;
   isTrending: boolean;
+  /** @deprecated Use seasons instead */
+  episodes?: Episode[];
 }
 
 export const seriesData: Series[] = [
@@ -40,11 +50,27 @@ export const seriesData: Series[] = [
     status: "Running",
     views: 125000,
     isTrending: true,
-    episodes: [
-      { id: "1-1", number: 1, title: "প্রথম রাত", duration: "42 min", thumbnail: thumb1, isPremium: false },
-      { id: "1-2", number: 2, title: "অন্ধকারের ডাক", duration: "38 min", thumbnail: thumb1, isPremium: false },
-      { id: "1-3", number: 3, title: "চোরাগলি", duration: "45 min", thumbnail: thumb1, isPremium: true },
-      { id: "1-4", number: 4, title: "শেষ সূত্র", duration: "50 min", thumbnail: thumb1, isPremium: true },
+    seasons: [
+      {
+        id: "1-s1",
+        number: 1,
+        title: "সিজন ১",
+        episodes: [
+          { id: "1-1-1", number: 1, title: "প্রথম রাত", duration: "42 min", thumbnail: thumb1, isPremium: false },
+          { id: "1-1-2", number: 2, title: "অন্ধকারের ডাক", duration: "38 min", thumbnail: thumb1, isPremium: false },
+          { id: "1-1-3", number: 3, title: "চোরাগলি", duration: "45 min", thumbnail: thumb1, isPremium: true },
+          { id: "1-1-4", number: 4, title: "শেষ সূত্র", duration: "50 min", thumbnail: thumb1, isPremium: true },
+        ],
+      },
+      {
+        id: "1-s2",
+        number: 2,
+        title: "সিজন ২",
+        episodes: [
+          { id: "1-2-1", number: 1, title: "নতুন শুরু", duration: "44 min", thumbnail: thumb1, isPremium: false },
+          { id: "1-2-2", number: 2, title: "গোপন পথ", duration: "40 min", thumbnail: thumb1, isPremium: true },
+        ],
+      },
     ],
   },
   {
@@ -58,10 +84,17 @@ export const seriesData: Series[] = [
     status: "Running",
     views: 98000,
     isTrending: true,
-    episodes: [
-      { id: "2-1", number: 1, title: "পলায়ন", duration: "40 min", thumbnail: thumb2, isPremium: false },
-      { id: "2-2", number: 2, title: "লুকোচুরি", duration: "44 min", thumbnail: thumb2, isPremium: false },
-      { id: "2-3", number: 3, title: "বিশ্বাসঘাতক", duration: "39 min", thumbnail: thumb2, isPremium: true },
+    seasons: [
+      {
+        id: "2-s1",
+        number: 1,
+        title: "সিজন ১",
+        episodes: [
+          { id: "2-1-1", number: 1, title: "পলায়ন", duration: "40 min", thumbnail: thumb2, isPremium: false },
+          { id: "2-1-2", number: 2, title: "লুকোচুরি", duration: "44 min", thumbnail: thumb2, isPremium: false },
+          { id: "2-1-3", number: 3, title: "বিশ্বাসঘাতক", duration: "39 min", thumbnail: thumb2, isPremium: true },
+        ],
+      },
     ],
   },
   {
@@ -75,11 +108,18 @@ export const seriesData: Series[] = [
     status: "Completed",
     views: 210000,
     isTrending: false,
-    episodes: [
-      { id: "3-1", number: 1, title: "প্রথম দেখা", duration: "35 min", thumbnail: thumb3, isPremium: false },
-      { id: "3-2", number: 2, title: "দূরত্ব", duration: "42 min", thumbnail: thumb3, isPremium: false },
-      { id: "3-3", number: 3, title: "মিলন", duration: "48 min", thumbnail: thumb3, isPremium: false },
-      { id: "3-4", number: 4, title: "চিরন্তন", duration: "55 min", thumbnail: thumb3, isPremium: true },
+    seasons: [
+      {
+        id: "3-s1",
+        number: 1,
+        title: "সিজন ১",
+        episodes: [
+          { id: "3-1-1", number: 1, title: "প্রথম দেখা", duration: "35 min", thumbnail: thumb3, isPremium: false },
+          { id: "3-1-2", number: 2, title: "দূরত্ব", duration: "42 min", thumbnail: thumb3, isPremium: false },
+          { id: "3-1-3", number: 3, title: "মিলন", duration: "48 min", thumbnail: thumb3, isPremium: false },
+          { id: "3-1-4", number: 4, title: "চিরন্তন", duration: "55 min", thumbnail: thumb3, isPremium: true },
+        ],
+      },
     ],
   },
   {
@@ -93,9 +133,16 @@ export const seriesData: Series[] = [
     status: "Running",
     views: 87000,
     isTrending: true,
-    episodes: [
-      { id: "4-1", number: 1, title: "আগমন", duration: "38 min", thumbnail: thumb4, isPremium: false },
-      { id: "4-2", number: 2, title: "প্রথম রাত", duration: "42 min", thumbnail: thumb4, isPremium: true },
+    seasons: [
+      {
+        id: "4-s1",
+        number: 1,
+        title: "সিজন ১",
+        episodes: [
+          { id: "4-1-1", number: 1, title: "আগমন", duration: "38 min", thumbnail: thumb4, isPremium: false },
+          { id: "4-1-2", number: 2, title: "প্রথম রাত", duration: "42 min", thumbnail: thumb4, isPremium: true },
+        ],
+      },
     ],
   },
   {
@@ -109,12 +156,27 @@ export const seriesData: Series[] = [
     status: "Completed",
     views: 320000,
     isTrending: false,
-    episodes: [
-      { id: "5-1", number: 1, title: "প্রথম কেস", duration: "45 min", thumbnail: thumb5, isPremium: false },
-      { id: "5-2", number: 2, title: "সন্দেহভাজন", duration: "42 min", thumbnail: thumb5, isPremium: false },
-      { id: "5-3", number: 3, title: "ফাঁদ", duration: "50 min", thumbnail: thumb5, isPremium: true },
-      { id: "5-4", number: 4, title: "সত্যের মুখোমুখি", duration: "55 min", thumbnail: thumb5, isPremium: true },
-      { id: "5-5", number: 5, title: "শেষ পর্ব", duration: "60 min", thumbnail: thumb5, isPremium: true },
+    seasons: [
+      {
+        id: "5-s1",
+        number: 1,
+        title: "সিজন ১",
+        episodes: [
+          { id: "5-1-1", number: 1, title: "প্রথম কেস", duration: "45 min", thumbnail: thumb5, isPremium: false },
+          { id: "5-1-2", number: 2, title: "সন্দেহভাজন", duration: "42 min", thumbnail: thumb5, isPremium: false },
+          { id: "5-1-3", number: 3, title: "ফাঁদ", duration: "50 min", thumbnail: thumb5, isPremium: true },
+        ],
+      },
+      {
+        id: "5-s2",
+        number: 2,
+        title: "সিজন ২",
+        episodes: [
+          { id: "5-2-1", number: 1, title: "নতুন কেস", duration: "48 min", thumbnail: thumb5, isPremium: false },
+          { id: "5-2-2", number: 2, title: "সত্যের মুখোমুখি", duration: "55 min", thumbnail: thumb5, isPremium: true },
+          { id: "5-2-3", number: 3, title: "শেষ পর্ব", duration: "60 min", thumbnail: thumb5, isPremium: true },
+        ],
+      },
     ],
   },
   {
@@ -128,9 +190,16 @@ export const seriesData: Series[] = [
     status: "Running",
     views: 65000,
     isTrending: false,
-    episodes: [
-      { id: "6-1", number: 1, title: "যাত্রা শুরু", duration: "48 min", thumbnail: thumb6, isPremium: false },
-      { id: "6-2", number: 2, title: "নতুন পৃথিবী", duration: "52 min", thumbnail: thumb6, isPremium: true },
+    seasons: [
+      {
+        id: "6-s1",
+        number: 1,
+        title: "সিজন ১",
+        episodes: [
+          { id: "6-1-1", number: 1, title: "যাত্রা শুরু", duration: "48 min", thumbnail: thumb6, isPremium: false },
+          { id: "6-1-2", number: 2, title: "নতুন পৃথিবী", duration: "52 min", thumbnail: thumb6, isPremium: true },
+        ],
+      },
     ],
   },
 ];
