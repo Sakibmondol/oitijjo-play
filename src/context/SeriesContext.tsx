@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { seriesData as initialData, Series, Episode } from "@/data/series";
 
 interface SeriesContextType {
@@ -8,10 +8,29 @@ interface SeriesContextType {
   updateSeries: (id: string, updated: Partial<Series>) => void;
 }
 
+const STORAGE_KEY = "cinestream_series_data";
+
+const loadFromStorage = (): Series[] => {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored) {
+      return JSON.parse(stored);
+    }
+  } catch (e) {
+    console.error("Failed to load series from storage:", e);
+  }
+  return initialData;
+};
+
 const SeriesContext = createContext<SeriesContextType | undefined>(undefined);
 
 export const SeriesProvider = ({ children }: { children: ReactNode }) => {
-  const [allSeries, setAllSeries] = useState<Series[]>(initialData);
+  const [allSeries, setAllSeries] = useState<Series[]>(loadFromStorage);
+
+  // Persist to localStorage on every change
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(allSeries));
+  }, [allSeries]);
 
   const addSeries = (series: Series) => {
     setAllSeries((prev) => [series, ...prev]);
