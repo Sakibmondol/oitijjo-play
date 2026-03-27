@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Plus, Trash2, Eye, MousePointer, ToggleLeft, ToggleRight, Edit2, Image, Video, Megaphone, X } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Eye, MousePointer, ToggleLeft, ToggleRight, Edit2, Image, Video, Megaphone, X, BarChart3 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAds, Ad } from "@/hooks/useAds";
 import { toast } from "sonner";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 
 const adTypes = [
   { value: "banner", label: "ব্যানার", icon: Image },
@@ -114,6 +115,50 @@ const AdminAds = () => {
             </motion.div>
           ))}
         </div>
+
+        {/* Performance Chart */}
+        {ads.length > 0 && (
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}
+            className="glass rounded-xl p-4">
+            <div className="flex items-center gap-2 mb-3">
+              <BarChart3 size={16} className="text-primary" />
+              <h3 className="font-display text-sm">অ্যাডস পারফরম্যান্স</h3>
+            </div>
+            <div className="h-52">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={ads.map(a => ({
+                  name: a.title.length > 10 ? a.title.slice(0, 10) + "…" : a.title,
+                  ভিউ: a.views,
+                  ক্লিক: a.clicks,
+                }))} margin={{ top: 5, right: 5, left: -15, bottom: 5 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="name" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
+                  <YAxis tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
+                  <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 11 }} />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                  <Bar dataKey="ভিউ" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="ক্লিক" fill="hsl(var(--accent))" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            {/* CTR per ad */}
+            <div className="mt-3 space-y-1.5">
+              <p className="text-[10px] text-muted-foreground font-medium">প্রতিটি অ্যাডের CTR</p>
+              {ads.map(ad => {
+                const ctr = ad.views > 0 ? ((ad.clicks / ad.views) * 100) : 0;
+                return (
+                  <div key={ad.id} className="flex items-center gap-2">
+                    <span className="text-[10px] text-muted-foreground truncate w-24">{ad.title}</span>
+                    <div className="flex-1 h-1.5 bg-secondary rounded-full overflow-hidden">
+                      <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${Math.min(ctr, 100)}%` }} />
+                    </div>
+                    <span className="text-[10px] font-medium w-10 text-right">{ctr.toFixed(1)}%</span>
+                  </div>
+                );
+              })}
+            </div>
+          </motion.div>
+        )}
 
         {/* Ads List */}
         <div className="space-y-2">
