@@ -56,20 +56,17 @@ export function useAds(position?: string) {
   };
 
   const trackView = async (id: string) => {
-    await supabase.rpc("increment_ad_views" as any, { ad_id: id } as any).catch(() => {
-      // fallback: manual increment
-      supabase.from("ads" as any).select("views").eq("id", id).single().then(({ data }: any) => {
-        if (data) supabase.from("ads" as any).update({ views: (data.views || 0) + 1 } as any).eq("id", id);
-      });
-    });
+    try {
+      const { data } = await (supabase.from("ads" as any).select("views").eq("id", id).single() as any);
+      if (data) await (supabase.from("ads" as any).update({ views: ((data as any).views || 0) + 1 }).eq("id", id) as any);
+    } catch {}
   };
 
   const trackClick = async (id: string) => {
-    await supabase.rpc("increment_ad_clicks" as any, { ad_id: id } as any).catch(() => {
-      supabase.from("ads" as any).select("clicks").eq("id", id).single().then(({ data }: any) => {
-        if (data) supabase.from("ads" as any).update({ clicks: (data.clicks || 0) + 1 } as any).eq("id", id);
-      });
-    });
+    try {
+      const { data } = await (supabase.from("ads" as any).select("clicks").eq("id", id).single() as any);
+      if (data) await (supabase.from("ads" as any).update({ clicks: ((data as any).clicks || 0) + 1 }).eq("id", id) as any);
+    } catch {}
   };
 
   // Filter by schedule
