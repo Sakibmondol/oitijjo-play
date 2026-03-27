@@ -93,6 +93,9 @@ export const SeriesProvider = ({ children }: { children: ReactNode }) => {
         .on("postgres_changes", { event: "*", schema: "public", table: "episodes" }, () => {
           queryClient.invalidateQueries({ queryKey: ["series"] });
         })
+        .on("postgres_changes", { event: "*", schema: "public", table: "ads" }, () => {
+          queryClient.invalidateQueries({ queryKey: ["ads"] });
+        })
         .subscribe();
       return true;
     },
