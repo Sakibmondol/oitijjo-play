@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Plus, Trash2, Eye, MousePointer, ToggleLeft, ToggleRight, Edit2, Image, Video, Megaphone, X } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Eye, MousePointer, ToggleLeft, ToggleRight, Edit2, Image, Video, Megaphone, X, BarChart3 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAds, Ad } from "@/hooks/useAds";
 import { toast } from "sonner";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 
 const adTypes = [
   { value: "banner", label: "ব্যানার", icon: Image },
