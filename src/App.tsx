@@ -19,6 +19,7 @@ import AdminUsers from "./pages/admin/AdminUsers.tsx";
 import AdminFeedback from "./pages/admin/AdminFeedback.tsx";
 import AdminNotifications from "./pages/admin/AdminNotifications.tsx";
 import AdminEarnings from "./pages/admin/AdminEarnings.tsx";
+import AdminAds from "./pages/admin/AdminAds.tsx";
 
 const queryClient = new QueryClient();
 
@@ -44,6 +45,7 @@ const App = () => (
             <Route path="/admin/feedback" element={<AdminFeedback />} />
             <Route path="/admin/notifications" element={<AdminNotifications />} />
             <Route path="/admin/earnings" element={<AdminEarnings />} />
+            <Route path="/admin/ads" element={<AdminAds />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>

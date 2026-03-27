@@ -3,6 +3,7 @@ import HeroBanner from "@/components/HeroBanner";
 import CategorySection from "@/components/CategorySection";
 import SeriesRow from "@/components/SeriesRow";
 import Footer from "@/components/Footer";
+import AdBanner from "@/components/AdBanner";
 import { useSeries } from "@/context/SeriesContext";
 
 const Index = () => {
@@ -19,10 +20,16 @@ const Index = () => {
       <Navbar />
       <HeroBanner />
       <div className="-mt-4 relative z-10">
+        {/* Top Ad */}
+        <div className="px-4 mb-3"><AdBanner position="homepage_top" /></div>
         <CategorySection />
         {trendingSeries.length > 0 && <SeriesRow title="🔥 ট্রেন্ডিং" series={trendingSeries} viewAllLink="/series" />}
+        {/* Middle Ad */}
+        <div className="px-4 my-3"><AdBanner position="homepage_middle" /></div>
         <SeriesRow title="⭐ জনপ্রিয়" series={popularSeries} viewAllLink="/series" />
         <SeriesRow title="🆕 নতুন রিলিজ" series={latestSeries} viewAllLink="/series" />
+        {/* Between Content Ad */}
+        <div className="px-4 my-3"><AdBanner position="between_content" /></div>
         {runningSeries.length > 0 && <SeriesRow title="▶️ চলমান সিরিজ" series={runningSeries} viewAllLink="/series" />}
       </div>
       <Footer />

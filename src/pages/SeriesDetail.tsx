@@ -4,6 +4,7 @@ import { ArrowLeft, Star, Play, Lock, Clock, Calendar, Download, ChevronDown, Ey
 import { motion } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import AdBanner from "@/components/AdBanner";
 import { useSeries } from "@/context/SeriesContext";
 
 const SeriesDetail = () => {
@@ -98,6 +99,9 @@ const SeriesDetail = () => {
 
           {/* Description */}
           <p className="text-foreground/60 text-xs leading-relaxed mt-4 line-clamp-3">{series.description}</p>
+
+          {/* Player Page Top Ad */}
+          <div className="mt-3"><AdBanner position="player_top" /></div>
 
           {/* Season & Episode Section */}
           <div className="mt-6">
@@ -237,6 +241,9 @@ const SeriesDetail = () => {
                 </motion.div>
               ))}
             </div>
+
+            {/* Player Page Bottom Ad */}
+            <div className="mt-4"><AdBanner position="player_bottom" /></div>
           </div>
         </motion.div>
       </div>

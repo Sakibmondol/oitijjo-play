@@ -14,6 +14,66 @@ export type Database = {
   }
   public: {
     Tables: {
+      ads: {
+        Row: {
+          ad_code: string | null
+          ad_network: string | null
+          clicks: number
+          created_at: string
+          id: string
+          image_url: string
+          is_active: boolean
+          link_url: string
+          position: string
+          priority: number
+          schedule_end: string | null
+          schedule_start: string | null
+          title: string
+          type: string
+          updated_at: string
+          video_url: string | null
+          views: number
+        }
+        Insert: {
+          ad_code?: string | null
+          ad_network?: string | null
+          clicks?: number
+          created_at?: string
+          id?: string
+          image_url?: string
+          is_active?: boolean
+          link_url?: string
+          position?: string
+          priority?: number
+          schedule_end?: string | null
+          schedule_start?: string | null
+          title: string
+          type?: string
+          updated_at?: string
+          video_url?: string | null
+          views?: number
+        }
+        Update: {
+          ad_code?: string | null
+          ad_network?: string | null
+          clicks?: number
+          created_at?: string
+          id?: string
+          image_url?: string
+          is_active?: boolean
+          link_url?: string
+          position?: string
+          priority?: number
+          schedule_end?: string | null
+          schedule_start?: string | null
+          title?: string
+          type?: string
+          updated_at?: string
+          video_url?: string | null
+          views?: number
+        }
+        Relationships: []
+      }
       episodes: {
         Row: {
           created_at: string
