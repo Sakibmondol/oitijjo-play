@@ -88,14 +88,12 @@ const SeriesDetail = () => {
               </div>
 
               <div className="flex gap-2 mt-3">
-                <a
-                  href={currentEp?.videoUrl || "#"}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <button
+                  onClick={() => handleWatch(currentEp?.videoUrl)}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground font-semibold text-xs hover:brightness-110 transition-all"
                 >
                   <Play size={13} /> দেখুন
-                </a>
+                </button>
                 <button className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-secondary text-secondary-foreground font-semibold text-xs hover:bg-secondary/80 transition-all">
                   <Download size={13} /> ডাউনলোড
                 </button>
@@ -192,14 +190,12 @@ const SeriesDetail = () => {
                       <Clock size={9} /> {currentEp.duration}
                     </span>
                     <div className="flex gap-1.5 mt-2">
-                      <a
-                        href={currentEp.videoUrl || "#"}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <button
+                        onClick={() => handleWatch(currentEp.videoUrl)}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-[10px] font-semibold hover:brightness-110 transition-all"
                       >
                         <Play size={10} /> {currentEp.videoUrl ? "Watch Now" : "ভিডিও নেই"}
-                      </a>
+                      </button>
                       {!currentEp.isPremium && currentEp.videoUrl && (
                         <a href={currentEp.videoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-secondary text-secondary-foreground text-[10px] font-semibold hover:bg-secondary/80 transition-all">
                           <Download size={10} /> ডাউনলোড
