@@ -248,6 +248,10 @@ const SeriesDetail = () => {
         </motion.div>
       </div>
 
+      <div className="px-4 mt-6 max-w-4xl mx-auto lg:max-w-sm lg:ml-auto">
+        <AdBanner position="sidebar" />
+      </div>
+
       <Footer />
     </div>
   );
