@@ -222,6 +222,51 @@ export type Database = {
         }
         Relationships: []
       }
+      watch_ads: {
+        Row: {
+          ad_duration: number
+          ad_url: string
+          clicks: number
+          created_at: string
+          id: string
+          is_active: boolean
+          priority: number
+          thumbnail: string
+          title: string
+          updated_at: string
+          video_url: string
+          views: number
+        }
+        Insert: {
+          ad_duration?: number
+          ad_url?: string
+          clicks?: number
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          priority?: number
+          thumbnail?: string
+          title: string
+          updated_at?: string
+          video_url?: string
+          views?: number
+        }
+        Update: {
+          ad_duration?: number
+          ad_url?: string
+          clicks?: number
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          priority?: number
+          thumbnail?: string
+          title?: string
+          updated_at?: string
+          video_url?: string
+          views?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
