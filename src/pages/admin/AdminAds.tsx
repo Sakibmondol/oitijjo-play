@@ -1,10 +1,11 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Plus, Trash2, Eye, MousePointer, ToggleLeft, ToggleRight, Edit2, Image, Video, Megaphone, X, BarChart3 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAds, Ad } from "@/hooks/useAds";
 import { toast } from "sonner";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
+import { fromDatetimeLocalValue, toDatetimeLocalValue } from "@/lib/datetime-local";
 
 const adTypes = [
   { value: "banner", label: "ব্যানার", icon: Image },
@@ -270,11 +271,21 @@ const AdminAds = () => {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-[10px] text-muted-foreground mb-1 block">শুরু (ঐচ্ছিক)</label>
-                  <input type="datetime-local" value={form.schedule_start?.slice(0, 16) || ""} onChange={e => setForm({ ...form, schedule_start: e.target.value || null })} className="w-full px-3 py-2 rounded-lg bg-secondary border border-border text-xs" />
+                  <input
+                    type="datetime-local"
+                    value={toDatetimeLocalValue(form.schedule_start)}
+                    onChange={e => setForm({ ...form, schedule_start: fromDatetimeLocalValue(e.target.value) })}
+                    className="w-full px-3 py-2 rounded-lg bg-secondary border border-border text-xs"
+                  />
                 </div>
                 <div>
                   <label className="text-[10px] text-muted-foreground mb-1 block">শেষ (ঐচ্ছিক)</label>
-                  <input type="datetime-local" value={form.schedule_end?.slice(0, 16) || ""} onChange={e => setForm({ ...form, schedule_end: e.target.value || null })} className="w-full px-3 py-2 rounded-lg bg-secondary border border-border text-xs" />
+                  <input
+                    type="datetime-local"
+                    value={toDatetimeLocalValue(form.schedule_end)}
+                    onChange={e => setForm({ ...form, schedule_end: fromDatetimeLocalValue(e.target.value) })}
+                    className="w-full px-3 py-2 rounded-lg bg-secondary border border-border text-xs"
+                  />
                 </div>
               </div>
 

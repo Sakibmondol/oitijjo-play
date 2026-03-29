@@ -31,6 +31,11 @@ const Index = () => {
         {/* Between Content Ad */}
         <div className="px-4 my-3"><AdBanner position="between_content" /></div>
         {runningSeries.length > 0 && <SeriesRow title="▶️ চলমান সিরিজ" series={runningSeries} viewAllLink="/series" />}
+
+        {/* Sidebar Ad */}
+        <div className="px-4 mt-4 lg:max-w-sm lg:ml-auto">
+          <AdBanner position="sidebar" />
+        </div>
       </div>
       <Footer />
     </div>
