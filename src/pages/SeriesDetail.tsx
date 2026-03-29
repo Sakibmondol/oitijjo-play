@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Star, Play, Lock, Clock, Calendar, Download, ChevronDown, Eye } from "lucide-react";
 import { motion } from "framer-motion";
 import Navbar from "@/components/Navbar";
@@ -11,9 +11,15 @@ const SeriesDetail = () => {
   const { id } = useParams();
   const { allSeries } = useSeries();
   const series = allSeries.find((s) => s.id === id);
+  const navigate = useNavigate();
   const [selectedSeason, setSelectedSeason] = useState(0);
   const [selectedEpisode, setSelectedEpisode] = useState(0);
   const [seasonDropdownOpen, setSeasonDropdownOpen] = useState(false);
+
+  const handleWatch = (videoUrl: string | undefined) => {
+    if (!videoUrl) return;
+    navigate(`/watch?video=${encodeURIComponent(videoUrl)}`);
+  };
 
   if (!series) {
     return (
