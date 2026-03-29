@@ -6,6 +6,7 @@ import { useAds, Ad } from "@/hooks/useAds";
 import { toast } from "sonner";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { fromDatetimeLocalValue, toDatetimeLocalValue } from "@/lib/datetime-local";
+import AdPositionPreview from "@/components/admin/AdPositionPreview";
 
 const adTypes = [
   { value: "banner", label: "ব্যানার", icon: Image },
@@ -246,6 +247,9 @@ const AdminAds = () => {
                   {adPositions.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
                 </select>
               </div>
+
+              {/* Position Preview */}
+              <AdPositionPreview position={form.position || "homepage_top"} imageUrl={form.image_url || undefined} />
 
               {/* Network */}
               <div>
