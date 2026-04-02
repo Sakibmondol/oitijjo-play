@@ -7,6 +7,9 @@ import Footer from "@/components/Footer";
 import AdBanner from "@/components/AdBanner";
 import { useSeries } from "@/context/SeriesContext";
 import { usePremium } from "@/hooks/usePremium";
+import { useWatchlist } from "@/hooks/useWatchlist";
+import { useAuth } from "@/context/AuthContext";
+import { toast } from "sonner";
 
 const SeriesDetail = () => {
   const { id } = useParams();
