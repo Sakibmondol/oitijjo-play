@@ -35,7 +35,12 @@ interface Subscription {
   plan_id: string;
 }
 
-const BKASH_NUMBER = "01XXXXXXXXX"; // Admin will set this
+interface PaymentMethod {
+  id: string;
+  method: string;
+  account_number: string;
+  account_name: string;
+}
 
 const Premium = () => {
   const { user } = useAuth();
