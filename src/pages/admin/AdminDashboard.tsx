@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, Film, Users, MessageSquare, Bell, DollarSign,
-  LogOut, Menu, X, TrendingUp, Eye, Star, Plus, Megaphone, PlayCircle
+  LogOut, Menu, X, TrendingUp, Eye, Star, Plus, Megaphone, PlayCircle, CreditCard
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSeries } from "@/context/SeriesContext";
