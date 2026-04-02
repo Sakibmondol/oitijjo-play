@@ -115,7 +115,11 @@ const Navbar = () => {
             </button>
             <NotificationDropdown />
             {user ? (
-              <Link to="/profile" className="p-1 rounded-full border-2 border-primary/40 hover:border-primary transition-colors">
+              <>
+                <Link to="/watchlist" className="p-2 rounded-lg text-foreground/70 hover:text-red-400 hover:bg-secondary transition-colors relative">
+                  <Heart size={18} />
+                </Link>
+                <Link to="/profile" className="p-1 rounded-full border-2 border-primary/40 hover:border-primary transition-colors">
                 {profile?.avatar_url ? (
                   <img src={profile.avatar_url} alt="avatar" className="w-7 h-7 rounded-full object-cover" />
                 ) : (
