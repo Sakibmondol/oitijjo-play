@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/~oauth/:path*",
-      "destination": "https://oauth.lovable.app/:path*"
+      "destination": "https://oauth.lovable.app/:path*?project_id=124e7b7f-9b74-4d77-a7c7-becb48098a19"
     },
     {
       "source": "/(.*)",
