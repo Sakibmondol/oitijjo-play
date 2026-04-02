@@ -17,6 +17,9 @@ const SeriesDetail = () => {
   const series = allSeries.find((s) => s.id === id);
   const navigate = useNavigate();
   const { isPremium } = usePremium();
+  const { user } = useAuth();
+  const { isInWatchlist, toggleWatchlist } = useWatchlist();
+  const isFav = id ? isInWatchlist(id) : false;
   const [selectedSeason, setSelectedSeason] = useState(0);
   const [selectedEpisode, setSelectedEpisode] = useState(0);
   const [seasonDropdownOpen, setSeasonDropdownOpen] = useState(false);
