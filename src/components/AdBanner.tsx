@@ -25,7 +25,7 @@ const AdBanner = ({ position, className = "" }: AdBannerProps) => {
     }
   }, [ad?.id]);
 
-  if (!ad) return null;
+  if (!ad || isPremium) return null;
 
   const handleClick = () => {
     trackClick(ad.id);
