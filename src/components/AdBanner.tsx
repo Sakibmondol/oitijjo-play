@@ -1,7 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAds, Ad } from "@/hooks/useAds";
+import { usePremium } from "@/hooks/usePremium";
 import { X } from "lucide-react";
-import { useState } from "react";
 
 interface AdBannerProps {
   position: string;
