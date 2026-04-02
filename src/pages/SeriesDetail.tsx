@@ -106,7 +106,7 @@ const SeriesDetail = () => {
 
               <div className="flex gap-2 mt-3">
                 <button
-                  onClick={() => handleWatch(currentEp?.videoUrl)}
+                  onClick={() => handleWatch(currentEp?.videoUrl, currentEp?.isPremium)}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground font-semibold text-xs hover:brightness-110 transition-all"
                 >
                   <Play size={13} /> দেখুন
