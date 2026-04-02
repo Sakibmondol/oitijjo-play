@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Star, Play, Lock, Clock, Calendar, Download, ChevronDown, Eye } from "lucide-react";
+import { ArrowLeft, Star, Play, Lock, Clock, Calendar, Download, ChevronDown, Eye, Heart } from "lucide-react";
 import { motion } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
