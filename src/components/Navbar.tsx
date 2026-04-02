@@ -114,9 +114,23 @@ const Navbar = () => {
               <Search size={20} />
             </button>
             <NotificationDropdown />
-            <button className="p-2 rounded-lg text-foreground/70 hover:text-foreground hover:bg-secondary transition-colors">
-              <User size={20} />
-            </button>
+            {user ? (
+              <Link to="/profile" className="p-1 rounded-full border-2 border-primary/40 hover:border-primary transition-colors">
+                {profile?.avatar_url ? (
+                  <img src={profile.avatar_url} alt="avatar" className="w-7 h-7 rounded-full object-cover" />
+                ) : (
+                  <div className="w-7 h-7 rounded-full bg-primary/20 flex items-center justify-center">
+                    <span className="text-xs font-bold text-primary">
+                      {profile?.display_name?.[0]?.toUpperCase() || user.email?.[0]?.toUpperCase() || "U"}
+                    </span>
+                  </div>
+                )}
+              </Link>
+            ) : (
+              <Link to="/auth" className="flex items-center gap-1.5 bg-primary text-primary-foreground px-3 py-1.5 rounded-lg text-xs font-medium hover:opacity-90 transition-opacity">
+                <LogIn size={14} /> লগইন
+              </Link>
+            )}
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}
               className="md:hidden p-2 rounded-lg text-foreground/70 hover:text-foreground"

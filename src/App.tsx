@@ -4,12 +4,15 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SeriesProvider } from "@/context/SeriesContext";
+import { AuthProvider } from "@/context/AuthContext";
 import Index from "./pages/Index.tsx";
 import AllSeries from "./pages/AllSeries.tsx";
 import Genres from "./pages/Genres.tsx";
 import Premium from "./pages/Premium.tsx";
 import SeriesDetail from "./pages/SeriesDetail.tsx";
 import NotFound from "./pages/NotFound.tsx";
+import Auth from "./pages/Auth.tsx";
+import Profile from "./pages/Profile.tsx";
 import AdminLogin from "./pages/admin/AdminLogin.tsx";
 import AdminDashboard from "./pages/admin/AdminDashboard.tsx";
 import AdminSeries from "./pages/admin/AdminSeries.tsx";
@@ -28,32 +31,36 @@ const queryClient = new QueryClient();
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
-      <SeriesProvider>
-        <Toaster />
-        <Sonner />
-        <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<Index />} />
-            <Route path="/series" element={<AllSeries />} />
-            <Route path="/genres" element={<Genres />} />
-            <Route path="/pricing" element={<Premium />} />
-            <Route path="/series/:id" element={<SeriesDetail />} />
-            <Route path="/admin" element={<AdminLogin />} />
-            <Route path="/admin/dashboard" element={<AdminDashboard />} />
-            <Route path="/admin/series" element={<AdminSeries />} />
-            <Route path="/admin/series/add" element={<AdminSeriesAdd />} />
-            <Route path="/admin/series/edit/:id" element={<AdminSeriesEdit />} />
-            <Route path="/admin/users" element={<AdminUsers />} />
-            <Route path="/admin/feedback" element={<AdminFeedback />} />
-            <Route path="/admin/notifications" element={<AdminNotifications />} />
-            <Route path="/admin/earnings" element={<AdminEarnings />} />
-            <Route path="/admin/ads" element={<AdminAds />} />
-            <Route path="/admin/watch-ads" element={<AdminWatchAds />} />
-            <Route path="/watch" element={<WatchAdInterstitial />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </BrowserRouter>
-      </SeriesProvider>
+      <AuthProvider>
+        <SeriesProvider>
+          <Toaster />
+          <Sonner />
+          <BrowserRouter>
+            <Routes>
+              <Route path="/" element={<Index />} />
+              <Route path="/series" element={<AllSeries />} />
+              <Route path="/genres" element={<Genres />} />
+              <Route path="/pricing" element={<Premium />} />
+              <Route path="/series/:id" element={<SeriesDetail />} />
+              <Route path="/auth" element={<Auth />} />
+              <Route path="/profile" element={<Profile />} />
+              <Route path="/admin" element={<AdminLogin />} />
+              <Route path="/admin/dashboard" element={<AdminDashboard />} />
+              <Route path="/admin/series" element={<AdminSeries />} />
+              <Route path="/admin/series/add" element={<AdminSeriesAdd />} />
+              <Route path="/admin/series/edit/:id" element={<AdminSeriesEdit />} />
+              <Route path="/admin/users" element={<AdminUsers />} />
+              <Route path="/admin/feedback" element={<AdminFeedback />} />
+              <Route path="/admin/notifications" element={<AdminNotifications />} />
+              <Route path="/admin/earnings" element={<AdminEarnings />} />
+              <Route path="/admin/ads" element={<AdminAds />} />
+              <Route path="/admin/watch-ads" element={<AdminWatchAds />} />
+              <Route path="/watch" element={<WatchAdInterstitial />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </BrowserRouter>
+        </SeriesProvider>
+      </AuthProvider>
     </TooltipProvider>
   </QueryClientProvider>
 );
