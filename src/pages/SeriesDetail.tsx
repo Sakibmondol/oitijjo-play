@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Star, Play, Lock, Clock, Calendar, Download, ChevronDown, Eye } from "lucide-react";
+import { ArrowLeft, Star, Play, Lock, Clock, Calendar, Download, ChevronDown, Eye, Heart } from "lucide-react";
 import { motion } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import AdBanner from "@/components/AdBanner";
 import { useSeries } from "@/context/SeriesContext";
 import { usePremium } from "@/hooks/usePremium";
+import { useWatchlist } from "@/hooks/useWatchlist";
+import { useAuth } from "@/context/AuthContext";
+import { toast } from "sonner";
 
 const SeriesDetail = () => {
   const { id } = useParams();
@@ -14,6 +17,9 @@ const SeriesDetail = () => {
   const series = allSeries.find((s) => s.id === id);
   const navigate = useNavigate();
   const { isPremium } = usePremium();
+  const { user } = useAuth();
+  const { isInWatchlist, toggleWatchlist } = useWatchlist();
+  const isFav = id ? isInWatchlist(id) : false;
   const [selectedSeason, setSelectedSeason] = useState(0);
   const [selectedEpisode, setSelectedEpisode] = useState(0);
   const [seasonDropdownOpen, setSeasonDropdownOpen] = useState(false);
@@ -102,6 +108,15 @@ const SeriesDetail = () => {
                 </button>
                 <button className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-secondary text-secondary-foreground font-semibold text-xs hover:bg-secondary/80 transition-all">
                   <Download size={13} /> ডাউনলোড
+                </button>
+                <button
+                  onClick={() => {
+                    if (!user) { toast.error("প্রথমে লগইন করুন!"); navigate("/auth"); return; }
+                    if (id) { toggleWatchlist(id); toast.success(isFav ? "ওয়াচলিস্ট থেকে সরানো হয়েছে" : "ওয়াচলিস্টে যোগ হয়েছে"); }
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg font-semibold text-xs transition-all ${isFav ? "bg-red-500/20 text-red-400" : "bg-secondary text-secondary-foreground hover:bg-secondary/80"}`}
+                >
+                  <Heart size={13} className={isFav ? "fill-red-500" : ""} />
                 </button>
               </div>
             </div>

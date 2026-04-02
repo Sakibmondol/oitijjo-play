@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Search, Menu, X, User, LogIn } from "lucide-react";
+import { Search, Menu, X, User, LogIn, Heart } from "lucide-react";
 import NotificationDropdown from "./NotificationDropdown";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSeries } from "@/context/SeriesContext";
@@ -115,7 +115,11 @@ const Navbar = () => {
             </button>
             <NotificationDropdown />
             {user ? (
-              <Link to="/profile" className="p-1 rounded-full border-2 border-primary/40 hover:border-primary transition-colors">
+              <>
+                <Link to="/watchlist" className="p-2 rounded-lg text-foreground/70 hover:text-red-400 hover:bg-secondary transition-colors relative">
+                  <Heart size={18} />
+                </Link>
+                <Link to="/profile" className="p-1 rounded-full border-2 border-primary/40 hover:border-primary transition-colors">
                 {profile?.avatar_url ? (
                   <img src={profile.avatar_url} alt="avatar" className="w-7 h-7 rounded-full object-cover" />
                 ) : (
@@ -126,6 +130,7 @@ const Navbar = () => {
                   </div>
                 )}
               </Link>
+              </>
             ) : (
               <Link to="/auth" className="flex items-center gap-1.5 bg-primary text-primary-foreground px-3 py-1.5 rounded-lg text-xs font-medium hover:opacity-90 transition-opacity">
                 <LogIn size={14} /> লগইন

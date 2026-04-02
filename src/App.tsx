@@ -13,6 +13,7 @@ import SeriesDetail from "./pages/SeriesDetail.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import Auth from "./pages/Auth.tsx";
 import Profile from "./pages/Profile.tsx";
+import Watchlist from "./pages/Watchlist.tsx";
 import AdminLogin from "./pages/admin/AdminLogin.tsx";
 import AdminDashboard from "./pages/admin/AdminDashboard.tsx";
 import AdminSeries from "./pages/admin/AdminSeries.tsx";
@@ -45,6 +46,7 @@ const App = () => (
               <Route path="/series/:id" element={<SeriesDetail />} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/profile" element={<Profile />} />
+              <Route path="/watchlist" element={<Watchlist />} />
               <Route path="/admin" element={<AdminLogin />} />
               <Route path="/admin/dashboard" element={<AdminDashboard />} />
               <Route path="/admin/series" element={<AdminSeries />} />
