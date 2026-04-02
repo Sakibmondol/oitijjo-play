@@ -48,16 +48,18 @@ const Auth = () => {
   const handleGoogleLogin = async () => {
     setLoading(true);
     try {
-      // Always use the published Lovable URL for OAuth redirect to avoid domain mismatch
-      const redirectUri = window.location.hostname.endsWith('.lovable.app')
-        ? window.location.origin
-        : 'https://oitijjo-play.lovable.app';
       const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: redirectUri,
+        redirect_uri: window.location.origin,
+        extraParams: {
+          prompt: "select_account",
+        },
       });
+
       if (result.error) {
         toast.error("Google লগইনে সমস্যা হয়েছে");
+        return;
       }
+
       if (result.redirected) return;
       navigate("/");
     } catch {
