@@ -27,6 +27,7 @@ import AdminAds from "./pages/admin/AdminAds.tsx";
 import AdminWatchAds from "./pages/admin/AdminWatchAds.tsx";
 import AdminPayments from "./pages/admin/AdminPayments.tsx";
 import AdminPaymentSettings from "./pages/admin/AdminPaymentSettings.tsx";
+import AdminPremiumMembers from "./pages/admin/AdminPremiumMembers.tsx";
 import WatchAdInterstitial from "./pages/WatchAdInterstitial.tsx";
 
 const queryClient = new QueryClient();
@@ -61,6 +62,7 @@ const App = () => (
               <Route path="/admin/watch-ads" element={<AdminWatchAds />} />
               <Route path="/admin/payments" element={<AdminPayments />} />
               <Route path="/admin/payment-settings" element={<AdminPaymentSettings />} />
+              <Route path="/admin/premium-members" element={<AdminPremiumMembers />} />
               <Route path="/watch" element={<WatchAdInterstitial />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
