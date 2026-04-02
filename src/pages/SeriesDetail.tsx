@@ -6,19 +6,25 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import AdBanner from "@/components/AdBanner";
 import { useSeries } from "@/context/SeriesContext";
+import { usePremium } from "@/hooks/usePremium";
 
 const SeriesDetail = () => {
   const { id } = useParams();
   const { allSeries } = useSeries();
   const series = allSeries.find((s) => s.id === id);
   const navigate = useNavigate();
+  const { isPremium } = usePremium();
   const [selectedSeason, setSelectedSeason] = useState(0);
   const [selectedEpisode, setSelectedEpisode] = useState(0);
   const [seasonDropdownOpen, setSeasonDropdownOpen] = useState(false);
 
   const handleWatch = (videoUrl: string | undefined) => {
     if (!videoUrl) return;
-    navigate(`/watch?video=${encodeURIComponent(videoUrl)}`);
+    if (isPremium) {
+      window.open(videoUrl, "_blank");
+    } else {
+      navigate(`/watch?video=${encodeURIComponent(videoUrl)}`);
+    }
   };
 
   if (!series) {
