@@ -24,8 +24,13 @@ const SeriesDetail = () => {
   const [selectedEpisode, setSelectedEpisode] = useState(0);
   const [seasonDropdownOpen, setSeasonDropdownOpen] = useState(false);
 
-  const handleWatch = (videoUrl: string | undefined) => {
+  const handleWatch = (videoUrl: string | undefined, isEpPremium?: boolean) => {
     if (!videoUrl) return;
+    if (isEpPremium && !isPremium) {
+      toast.error("এটি VIP কন্টেন্ট। প্রিমিয়াম সাবস্ক্রিপশন কিনুন!");
+      navigate("/pricing");
+      return;
+    }
     if (isPremium) {
       window.open(videoUrl, "_blank");
     } else {
