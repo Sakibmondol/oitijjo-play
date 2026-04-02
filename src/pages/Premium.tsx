@@ -35,13 +35,19 @@ interface Subscription {
   plan_id: string;
 }
 
-const BKASH_NUMBER = "01XXXXXXXXX"; // Admin will set this
+interface PaymentMethod {
+  id: string;
+  method: string;
+  account_number: string;
+  account_name: string;
+}
 
 const Premium = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [showPaymentForm, setShowPaymentForm] = useState(false);
   const [bkashTrxId, setBkashTrxId] = useState("");
   const [bkashNumber, setBkashNumber] = useState("");
@@ -52,12 +58,21 @@ const Premium = () => {
 
   useEffect(() => {
     fetchPlans();
+    fetchPaymentMethods();
     if (user) {
       fetchMyData();
     } else {
       setLoading(false);
     }
   }, [user]);
+
+  const fetchPaymentMethods = async () => {
+    const { data } = await supabase
+      .from("payment_settings")
+      .select("*")
+      .eq("is_active", true);
+    setPaymentMethods((data as unknown as PaymentMethod[]) || []);
+  };
 
   const fetchPlans = async () => {
     const { data } = await supabase
@@ -240,11 +255,16 @@ const Premium = () => {
                   <p className="text-muted-foreground text-xs mt-1">{selectedPlan.name_bn} — ৳{selectedPlan.price}</p>
                 </div>
 
-                <div className="bg-pink-500/10 border border-pink-500/30 rounded-xl p-4 mb-5 text-center">
-                  <p className="text-xs text-muted-foreground mb-1">এই নম্বরে Send Money করুন:</p>
-                  <p className="text-xl font-bold text-pink-400">{BKASH_NUMBER}</p>
-                  <p className="text-xs text-muted-foreground mt-1">পরিমাণ: <span className="text-foreground font-semibold">৳{selectedPlan.price}</span></p>
-                </div>
+                {paymentMethods.map((pm) => (
+                  <div key={pm.id} className="bg-pink-500/10 border border-pink-500/30 rounded-xl p-3 mb-2 text-center">
+                    <p className="text-[10px] text-muted-foreground mb-0.5">{pm.method === "bkash" ? "bKash" : pm.method === "nagad" ? "নগদ" : "রকেট"} নম্বরে Send Money করুন:</p>
+                    <p className="text-lg font-bold text-pink-400">{pm.account_number}</p>
+                    {pm.account_name && <p className="text-[10px] text-muted-foreground">{pm.account_name}</p>}
+                  </div>
+                ))}
+                {paymentMethods.length > 0 && (
+                  <p className="text-xs text-muted-foreground text-center mb-3">পরিমাণ: <span className="text-foreground font-semibold">৳{selectedPlan.price}</span></p>
+                )}
 
                 <form onSubmit={handleSubmitPayment} className="space-y-3">
                   <div>

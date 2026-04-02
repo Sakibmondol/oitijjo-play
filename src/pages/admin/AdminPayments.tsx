@@ -18,6 +18,7 @@ const sidebarItems = [
   { icon: Megaphone, label: "অ্যাডস", path: "/admin/ads" },
   { icon: PlayCircle, label: "Watch Ads", path: "/admin/watch-ads" },
   { icon: CreditCard, label: "পেমেন্ট", path: "/admin/payments" },
+  { icon: CreditCard, label: "পেমেন্ট সেটিংস", path: "/admin/payment-settings" },
 ];
 
 interface PaymentRow {
