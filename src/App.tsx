@@ -46,6 +46,7 @@ const App = () => (
               <Route path="/series/:id" element={<SeriesDetail />} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/profile" element={<Profile />} />
+              <Route path="/watchlist" element={<Watchlist />} />
               <Route path="/admin" element={<AdminLogin />} />
               <Route path="/admin/dashboard" element={<AdminDashboard />} />
               <Route path="/admin/series" element={<AdminSeries />} />
