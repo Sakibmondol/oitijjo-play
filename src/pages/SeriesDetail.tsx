@@ -20,7 +20,11 @@ const SeriesDetail = () => {
 
   const handleWatch = (videoUrl: string | undefined) => {
     if (!videoUrl) return;
-    navigate(`/watch?video=${encodeURIComponent(videoUrl)}`);
+    if (isPremium) {
+      window.open(videoUrl, "_blank");
+    } else {
+      navigate(`/watch?video=${encodeURIComponent(videoUrl)}`);
+    }
   };
 
   if (!series) {
