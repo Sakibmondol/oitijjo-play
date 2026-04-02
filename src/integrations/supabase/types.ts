@@ -145,6 +145,53 @@ export type Database = {
         }
         Relationships: []
       }
+      payments: {
+        Row: {
+          admin_note: string | null
+          amount: number
+          bkash_number: string
+          bkash_trx_id: string
+          created_at: string
+          id: string
+          plan_id: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          admin_note?: string | null
+          amount: number
+          bkash_number: string
+          bkash_trx_id: string
+          created_at?: string
+          id?: string
+          plan_id: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          admin_note?: string | null
+          amount?: number
+          bkash_number?: string
+          bkash_trx_id?: string
+          created_at?: string
+          id?: string
+          plan_id?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -251,6 +298,90 @@ export type Database = {
           views?: number
         }
         Relationships: []
+      }
+      subscription_plans: {
+        Row: {
+          created_at: string
+          duration_days: number
+          features: string[]
+          id: string
+          is_active: boolean
+          name: string
+          name_bn: string
+          plan_type: string
+          price: number
+        }
+        Insert: {
+          created_at?: string
+          duration_days: number
+          features?: string[]
+          id?: string
+          is_active?: boolean
+          name: string
+          name_bn: string
+          plan_type?: string
+          price: number
+        }
+        Update: {
+          created_at?: string
+          duration_days?: number
+          features?: string[]
+          id?: string
+          is_active?: boolean
+          name?: string
+          name_bn?: string
+          plan_type?: string
+          price?: number
+        }
+        Relationships: []
+      }
+      user_subscriptions: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          is_active: boolean
+          payment_id: string | null
+          plan_id: string
+          starts_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          is_active?: boolean
+          payment_id?: string | null
+          plan_id: string
+          starts_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          is_active?: boolean
+          payment_id?: string | null
+          plan_id?: string
+          starts_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_subscriptions_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_subscriptions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_plans"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       watch_ads: {
         Row: {
