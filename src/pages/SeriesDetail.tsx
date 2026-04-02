@@ -217,7 +217,7 @@ const SeriesDetail = () => {
                     </span>
                     <div className="flex gap-1.5 mt-2">
                       <button
-                        onClick={() => handleWatch(currentEp.videoUrl)}
+                        onClick={() => handleWatch(currentEp.videoUrl, currentEp.isPremium)}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-[10px] font-semibold hover:brightness-110 transition-all"
                       >
                         <Play size={10} /> {currentEp.videoUrl ? "Watch Now" : "ভিডিও নেই"}
