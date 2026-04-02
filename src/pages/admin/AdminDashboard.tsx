@@ -16,6 +16,7 @@ const sidebarItems = [
   { icon: DollarSign, label: "আর্নিংস", path: "/admin/earnings" },
   { icon: Megaphone, label: "অ্যাডস", path: "/admin/ads" },
   { icon: PlayCircle, label: "Watch Ads", path: "/admin/watch-ads" },
+  { icon: CreditCard, label: "পেমেন্ট", path: "/admin/payments" },
 ];
 
 const AdminDashboard = () => {
