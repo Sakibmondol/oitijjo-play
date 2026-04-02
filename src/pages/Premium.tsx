@@ -57,12 +57,21 @@ const Premium = () => {
 
   useEffect(() => {
     fetchPlans();
+    fetchPaymentMethods();
     if (user) {
       fetchMyData();
     } else {
       setLoading(false);
     }
   }, [user]);
+
+  const fetchPaymentMethods = async () => {
+    const { data } = await supabase
+      .from("payment_settings")
+      .select("*")
+      .eq("is_active", true);
+    setPaymentMethods((data as unknown as PaymentMethod[]) || []);
+  };
 
   const fetchPlans = async () => {
     const { data } = await supabase
