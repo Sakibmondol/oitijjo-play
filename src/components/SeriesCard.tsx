@@ -1,7 +1,11 @@
-import { Star, Play } from "lucide-react";
+import { Star, Play, Heart } from "lucide-react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import type { Series } from "@/data/series";
+import { useWatchlist } from "@/hooks/useWatchlist";
+import { useAuth } from "@/context/AuthContext";
+import { toast } from "sonner";
+import { useNavigate } from "react-router-dom";
 
 interface SeriesCardProps {
   series: Series;
