@@ -24,8 +24,13 @@ const SeriesDetail = () => {
   const [selectedEpisode, setSelectedEpisode] = useState(0);
   const [seasonDropdownOpen, setSeasonDropdownOpen] = useState(false);
 
-  const handleWatch = (videoUrl: string | undefined) => {
+  const handleWatch = (videoUrl: string | undefined, isEpPremium?: boolean) => {
     if (!videoUrl) return;
+    if (isEpPremium && !isPremium) {
+      toast.error("এটি VIP কন্টেন্ট। প্রিমিয়াম সাবস্ক্রিপশন কিনুন!");
+      navigate("/pricing");
+      return;
+    }
     if (isPremium) {
       window.open(videoUrl, "_blank");
     } else {
@@ -101,7 +106,7 @@ const SeriesDetail = () => {
 
               <div className="flex gap-2 mt-3">
                 <button
-                  onClick={() => handleWatch(currentEp?.videoUrl)}
+                  onClick={() => handleWatch(currentEp?.videoUrl, currentEp?.isPremium)}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground font-semibold text-xs hover:brightness-110 transition-all"
                 >
                   <Play size={13} /> দেখুন
@@ -212,7 +217,7 @@ const SeriesDetail = () => {
                     </span>
                     <div className="flex gap-1.5 mt-2">
                       <button
-                        onClick={() => handleWatch(currentEp.videoUrl)}
+                        onClick={() => handleWatch(currentEp.videoUrl, currentEp.isPremium)}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-[10px] font-semibold hover:brightness-110 transition-all"
                       >
                         <Play size={10} /> {currentEp.videoUrl ? "Watch Now" : "ভিডিও নেই"}
