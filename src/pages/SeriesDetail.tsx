@@ -13,6 +13,7 @@ const SeriesDetail = () => {
   const { allSeries } = useSeries();
   const series = allSeries.find((s) => s.id === id);
   const navigate = useNavigate();
+  const { isPremium } = usePremium();
   const [selectedSeason, setSelectedSeason] = useState(0);
   const [selectedEpisode, setSelectedEpisode] = useState(0);
   const [seasonDropdownOpen, setSeasonDropdownOpen] = useState(false);
