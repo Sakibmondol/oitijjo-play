@@ -10,6 +10,7 @@ interface AdBannerProps {
 
 const AdBanner = ({ position, className = "" }: AdBannerProps) => {
   const { activeAds, trackView, trackClick } = useAds(position);
+  const { isPremium } = usePremium();
   const [dismissed, setDismissed] = useState<string[]>([]);
   const viewedRef = useRef<Set<string>>(new Set());
 
