@@ -19,6 +19,7 @@ const sidebarItems = [
   { icon: Megaphone, label: "অ্যাডস", path: "/admin/ads" },
   { icon: PlayCircle, label: "Watch Ads", path: "/admin/watch-ads" },
   { icon: CreditCard, label: "পেমেন্ট", path: "/admin/payments" },
+  { icon: Package, label: "প্যাকেজ সেটিংস", path: "/admin/packages" },
 ];
 
 interface PremiumMember {
