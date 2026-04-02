@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, Film, Users, MessageSquare, Bell, DollarSign,
-  LogOut, Menu, X, TrendingUp, Eye, Star, Plus, Megaphone, PlayCircle, CreditCard, Crown
+  LogOut, Menu, X, TrendingUp, Eye, Star, Plus, Megaphone, PlayCircle, CreditCard, Crown, Package
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSeries } from "@/context/SeriesContext";
@@ -18,6 +18,7 @@ const sidebarItems = [
   { icon: Megaphone, label: "অ্যাডস", path: "/admin/ads" },
   { icon: PlayCircle, label: "Watch Ads", path: "/admin/watch-ads" },
   { icon: CreditCard, label: "পেমেন্ট", path: "/admin/payments" },
+  { icon: Package, label: "প্যাকেজ সেটিংস", path: "/admin/packages" },
 ];
 
 const AdminDashboard = () => {
