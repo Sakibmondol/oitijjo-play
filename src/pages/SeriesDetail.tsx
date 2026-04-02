@@ -6,6 +6,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import AdBanner from "@/components/AdBanner";
 import { useSeries } from "@/context/SeriesContext";
+import { usePremium } from "@/hooks/usePremium";
 
 const SeriesDetail = () => {
   const { id } = useParams();
