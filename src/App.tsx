@@ -26,6 +26,7 @@ import AdminEarnings from "./pages/admin/AdminEarnings.tsx";
 import AdminAds from "./pages/admin/AdminAds.tsx";
 import AdminWatchAds from "./pages/admin/AdminWatchAds.tsx";
 import AdminPayments from "./pages/admin/AdminPayments.tsx";
+import AdminPaymentSettings from "./pages/admin/AdminPaymentSettings.tsx";
 import WatchAdInterstitial from "./pages/WatchAdInterstitial.tsx";
 
 const queryClient = new QueryClient();
