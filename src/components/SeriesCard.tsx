@@ -44,6 +44,11 @@ const SeriesCard = ({ series, index = 0 }: SeriesCardProps) => {
             height={960}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+
+          {/* Favorite Button */}
+          <button onClick={handleFav} className="absolute top-1.5 right-1.5 z-10 p-1 rounded-full bg-background/60 backdrop-blur-sm hover:bg-background/80 transition-colors">
+            <Heart size={12} className={isFav ? "fill-red-500 text-red-500" : "text-foreground/70"} />
+          </button>
           
           <div className="absolute bottom-0 left-0 right-0 p-2 translate-y-4 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300">
             <div className="flex items-center gap-1 mb-1">
