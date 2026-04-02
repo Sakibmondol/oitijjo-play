@@ -109,6 +109,15 @@ const SeriesDetail = () => {
                 <button className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-secondary text-secondary-foreground font-semibold text-xs hover:bg-secondary/80 transition-all">
                   <Download size={13} /> ডাউনলোড
                 </button>
+                <button
+                  onClick={() => {
+                    if (!user) { toast.error("প্রথমে লগইন করুন!"); navigate("/auth"); return; }
+                    if (id) { toggleWatchlist(id); toast.success(isFav ? "ওয়াচলিস্ট থেকে সরানো হয়েছে" : "ওয়াচলিস্টে যোগ হয়েছে"); }
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg font-semibold text-xs transition-all ${isFav ? "bg-red-500/20 text-red-400" : "bg-secondary text-secondary-foreground hover:bg-secondary/80"}`}
+                >
+                  <Heart size={13} className={isFav ? "fill-red-500" : ""} />
+                </button>
               </div>
             </div>
           </div>
