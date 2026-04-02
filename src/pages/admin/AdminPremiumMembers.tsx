@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, Film, Users, MessageSquare, Bell, DollarSign,
-  LogOut, Menu, X, Megaphone, PlayCircle, CreditCard, Crown, Clock, UserCheck
+  LogOut, Menu, X, Megaphone, PlayCircle, CreditCard, Crown, Clock, UserCheck, Package
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
