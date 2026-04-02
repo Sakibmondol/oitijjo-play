@@ -13,6 +13,19 @@ interface SeriesCardProps {
 }
 
 const SeriesCard = ({ series, index = 0 }: SeriesCardProps) => {
+  const { user } = useAuth();
+  const { isInWatchlist, toggleWatchlist } = useWatchlist();
+  const navigate = useNavigate();
+  const isFav = isInWatchlist(series.id);
+
+  const handleFav = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!user) { toast.error("প্রথমে লগইন করুন!"); navigate("/auth"); return; }
+    await toggleWatchlist(series.id);
+    toast.success(isFav ? "ওয়াচলিস্ট থেকে সরানো হয়েছে" : "ওয়াচলিস্টে যোগ হয়েছে");
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
