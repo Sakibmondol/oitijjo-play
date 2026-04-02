@@ -46,6 +46,7 @@ const Premium = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [showPaymentForm, setShowPaymentForm] = useState(false);
   const [bkashTrxId, setBkashTrxId] = useState("");
