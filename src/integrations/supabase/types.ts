@@ -145,6 +145,36 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_settings: {
+        Row: {
+          account_name: string | null
+          account_number: string
+          created_at: string
+          id: string
+          is_active: boolean
+          method: string
+          updated_at: string
+        }
+        Insert: {
+          account_name?: string | null
+          account_number: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          method?: string
+          updated_at?: string
+        }
+        Update: {
+          account_name?: string | null
+          account_number?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          method?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       payments: {
         Row: {
           admin_note: string | null
