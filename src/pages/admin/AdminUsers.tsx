@@ -2,10 +2,12 @@ import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Film, Users, MessageSquare, Bell, DollarSign,
-  LogOut, Menu, X, Megaphone, PlayCircle, CreditCard, Crown, Search, Crown as CrownIcon
+  LogOut, Menu, X, Megaphone, PlayCircle, CreditCard, Crown, Search, Crown as CrownIcon,
+  Edit, Key, Save, Eye, EyeOff
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 
 const sidebarItems = [
   { icon: LayoutDashboard, label: "ড্যাশবোর্ড", path: "/admin/dashboard" },
@@ -37,6 +39,15 @@ const AdminUsers = () => {
   const [search, setSearch] = useState("");
   const location = useLocation();
   const navigate = useNavigate();
+  const { toast } = useToast();
+
+  // Edit states
+  const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
+  const [editMode, setEditMode] = useState<"name" | "password" | null>(null);
+  const [newName, setNewName] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const handleLogout = () => {
     localStorage.removeItem("adminLoggedIn");
@@ -54,7 +65,6 @@ const AdminUsers = () => {
       .select("*")
       .order("created_at", { ascending: false });
 
-    // Get active subscriptions to determine premium status
     const { data: subs } = await supabase
       .from("user_subscriptions")
       .select("user_id")
@@ -75,6 +85,62 @@ const AdminUsers = () => {
 
     setUsers(result);
     setLoading(false);
+  };
+
+  const openEditName = (user: UserProfile) => {
+    setEditingUser(user);
+    setEditMode("name");
+    setNewName(user.display_name || "");
+  };
+
+  const openEditPassword = (user: UserProfile) => {
+    setEditingUser(user);
+    setEditMode("password");
+    setNewPassword("");
+    setShowPassword(false);
+  };
+
+  const closeEdit = () => {
+    setEditingUser(null);
+    setEditMode(null);
+    setNewName("");
+    setNewPassword("");
+  };
+
+  const handleSaveName = async () => {
+    if (!editingUser || !newName.trim()) return;
+    setSaving(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-update-user", {
+        body: { user_id: editingUser.user_id, action: "update_name", display_name: newName.trim() },
+      });
+      if (error) throw error;
+      toast({ title: "সফল!", description: "ইউজারের নাম পরিবর্তন হয়েছে।" });
+      closeEdit();
+      fetchUsers();
+    } catch (err: any) {
+      toast({ title: "ব্যর্থ", description: err.message || "নাম পরিবর্তন করা যায়নি।", variant: "destructive" });
+    }
+    setSaving(false);
+  };
+
+  const handleSavePassword = async () => {
+    if (!editingUser || newPassword.length < 6) {
+      toast({ title: "ব্যর্থ", description: "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।", variant: "destructive" });
+      return;
+    }
+    setSaving(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-update-user", {
+        body: { user_id: editingUser.user_id, action: "update_password", password: newPassword },
+      });
+      if (error) throw error;
+      toast({ title: "সফল!", description: "পাসওয়ার্ড পরিবর্তন হয়েছে।" });
+      closeEdit();
+    } catch (err: any) {
+      toast({ title: "ব্যর্থ", description: err.message || "পাসওয়ার্ড পরিবর্তন করা যায়নি।", variant: "destructive" });
+    }
+    setSaving(false);
   };
 
   const filteredUsers = users.filter(u =>
@@ -165,19 +231,123 @@ const AdminUsers = () => {
                       </p>
                     </div>
                   </div>
-                  <span className={`text-[10px] px-2 py-0.5 rounded-full shrink-0 ${
-                    user.is_premium
-                      ? "bg-yellow-500/10 text-yellow-400"
-                      : "bg-secondary text-muted-foreground"
-                  }`}>
-                    {user.is_premium ? "প্রিমিয়াম" : "ফ্রি"}
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      onClick={() => openEditName(user)}
+                      className="p-1.5 rounded-lg bg-secondary hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
+                      title="নাম পরিবর্তন"
+                    >
+                      <Edit size={14} />
+                    </button>
+                    <button
+                      onClick={() => openEditPassword(user)}
+                      className="p-1.5 rounded-lg bg-secondary hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
+                      title="পাসওয়ার্ড পরিবর্তন"
+                    >
+                      <Key size={14} />
+                    </button>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full ${
+                      user.is_premium
+                        ? "bg-yellow-500/10 text-yellow-400"
+                        : "bg-secondary text-muted-foreground"
+                    }`}>
+                      {user.is_premium ? "প্রিমিয়াম" : "ফ্রি"}
+                    </span>
+                  </div>
                 </motion.div>
               ))}
             </div>
           )}
         </div>
       </main>
+
+      {/* Edit Modal */}
+      <AnimatePresence>
+        {editingUser && editMode && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-background/70 backdrop-blur-sm z-[60] flex items-center justify-center px-4"
+            onClick={closeEdit}
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="glass rounded-2xl p-5 w-full max-w-sm space-y-4"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center overflow-hidden">
+                  {editingUser.avatar_url ? (
+                    <img src={editingUser.avatar_url} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    <Users size={18} className="text-muted-foreground" />
+                  )}
+                </div>
+                <div>
+                  <p className="font-medium text-sm">{editingUser.display_name || "Unknown"}</p>
+                  <p className="text-[10px] text-muted-foreground">{editingUser.phone || "ফোন নেই"}</p>
+                </div>
+              </div>
+
+              {editMode === "name" && (
+                <>
+                  <h3 className="text-sm font-semibold flex items-center gap-2">
+                    <Edit size={15} /> নাম পরিবর্তন করুন
+                  </h3>
+                  <input
+                    type="text"
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    placeholder="নতুন নাম লিখুন"
+                    className="w-full bg-secondary border border-border rounded-xl px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                  <div className="flex gap-2">
+                    <button onClick={closeEdit} className="flex-1 py-2.5 rounded-xl border border-border text-sm text-muted-foreground hover:bg-secondary transition-colors">
+                      বাতিল
+                    </button>
+                    <button onClick={handleSaveName} disabled={saving || !newName.trim()}
+                      className="flex-1 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-1.5">
+                      <Save size={14} /> {saving ? "সেভ হচ্ছে..." : "সেভ করুন"}
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {editMode === "password" && (
+                <>
+                  <h3 className="text-sm font-semibold flex items-center gap-2">
+                    <Key size={15} /> পাসওয়ার্ড পরিবর্তন করুন
+                  </h3>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"
+                      className="w-full bg-secondary border border-border rounded-xl px-4 pr-10 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                    >
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                  <div className="flex gap-2">
+                    <button onClick={closeEdit} className="flex-1 py-2.5 rounded-xl border border-border text-sm text-muted-foreground hover:bg-secondary transition-colors">
+                      বাতিল
+                    </button>
+                    <button onClick={handleSavePassword} disabled={saving || newPassword.length < 6}
+                      className="flex-1 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-1.5">
+                      <Save size={14} /> {saving ? "সেভ হচ্ছে..." : "সেভ করুন"}
+                    </button>
+                  </div>
+                </>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {sidebarOpen && (
