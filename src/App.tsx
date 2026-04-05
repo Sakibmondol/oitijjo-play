@@ -66,6 +66,8 @@ const App = () => (
               <Route path="/admin/payment-settings" element={<AdminPaymentSettings />} />
               <Route path="/admin/premium-members" element={<AdminPremiumMembers />} />
               <Route path="/admin/packages" element={<AdminPackages />} />
+              <Route path="/admin/settings" element={<AdminSettings />} />
+              <Route path="/watch" element={<WatchAdInterstitial />} />
               <Route path="/watch" element={<WatchAdInterstitial />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
