@@ -1,34 +1,42 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/context/AuthContext";
+import type { User } from "@supabase/supabase-js";
+import { adminAuth } from "@/lib/admin-auth";
 
 export const useAdminAuth = () => {
-  const { user, loading: authLoading } = useAuth();
+  const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [checking, setChecking] = useState(true);
   const navigate = useNavigate();
 
   useEffect(() => {
-    const checkAdmin = async () => {
-      if (authLoading) return;
-      
-      if (!user) {
+    let isMounted = true;
+
+    const checkAdmin = async (currentUser: User | null) => {
+      if (!isMounted) return;
+
+      if (!currentUser) {
+        setUser(null);
         setIsAdmin(false);
         setChecking(false);
         navigate("/admin");
         return;
       }
 
-      const { data } = await supabase
+      setUser(currentUser);
+
+      const { data } = await adminAuth
         .from("user_roles")
         .select("role")
-        .eq("user_id", user.id)
+        .eq("user_id", currentUser.id)
         .eq("role", "admin")
         .maybeSingle();
 
+      if (!isMounted) return;
+
       if (!data) {
         setIsAdmin(false);
+        await adminAuth.auth.signOut();
         navigate("/admin");
       } else {
         setIsAdmin(true);
@@ -36,8 +44,19 @@ export const useAdminAuth = () => {
       setChecking(false);
     };
 
-    checkAdmin();
-  }, [user, authLoading, navigate]);
+    adminAuth.auth.getSession().then(({ data: { session } }) => {
+      void checkAdmin(session?.user ?? null);
+    });
 
-  return { isAdmin, checking: checking || authLoading, user };
+    const { data: { subscription } } = adminAuth.auth.onAuthStateChange((_event, session) => {
+      void checkAdmin(session?.user ?? null);
+    });
+
+    return () => {
+      isMounted = false;
+      subscription.unsubscribe();
+    };
+  }, [navigate]);
+
+  return { isAdmin, checking, user };
 };

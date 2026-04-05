@@ -3,41 +3,57 @@ import { useNavigate } from "react-router-dom";
 import { Lock, User } from "lucide-react";
 import { motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/context/AuthContext";
+import { adminAuth } from "@/lib/admin-auth";
 
 const AdminLogin = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { user } = useAuth();
 
-  // If already logged in, check admin role
   useEffect(() => {
-    if (!user) return;
+    let isMounted = true;
+
     const checkAdmin = async () => {
-      const { data } = await supabase
+      const { data: { session } } = await adminAuth.auth.getSession();
+
+      if (!session?.user) {
+        if (isMounted) setCheckingSession(false);
+        return;
+      }
+
+      const { data } = await adminAuth
         .from("user_roles")
         .select("role")
-        .eq("user_id", user.id)
+        .eq("user_id", session.user.id)
         .eq("role", "admin")
         .maybeSingle();
-      if (data) navigate("/admin/dashboard");
+
+      if (!isMounted) return;
+
+      if (data) {
+        navigate("/admin/dashboard");
+        return;
+      }
+
+      await adminAuth.auth.signOut();
+      setCheckingSession(false);
     };
-    checkAdmin();
-  }, [user, navigate]);
+
+    void checkAdmin();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [navigate]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
 
-    // Save current customer session before admin login attempt
-    const { data: currentSession } = await supabase.auth.getSession();
-    const previousSession = currentSession?.session;
-
-    const { data, error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await adminAuth.auth.signInWithPassword({
       email,
       password,
     });
@@ -48,19 +64,11 @@ const AdminLogin = () => {
         description: "ইমেইল বা পাসওয়ার্ড ভুল হয়েছে।",
         variant: "destructive",
       });
-      // Restore previous customer session if login failed
-      if (previousSession) {
-        await supabase.auth.setSession({
-          access_token: previousSession.access_token,
-          refresh_token: previousSession.refresh_token,
-        });
-      }
       setLoading(false);
       return;
     }
 
-    // Check if user has admin role
-    const { data: roleData } = await supabase
+    const { data: roleData } = await adminAuth
       .from("user_roles")
       .select("role")
       .eq("user_id", data.user.id)
@@ -73,14 +81,7 @@ const AdminLogin = () => {
         description: "এই অ্যাকাউন্টের অ্যাডমিন অ্যাক্সেস নেই। শুধুমাত্র অ্যাডমিন ইমেইল দিয়ে লগইন করুন।",
         variant: "destructive",
       });
-      await supabase.auth.signOut();
-      // Restore previous customer session
-      if (previousSession) {
-        await supabase.auth.setSession({
-          access_token: previousSession.access_token,
-          refresh_token: previousSession.refresh_token,
-        });
-      }
+      await adminAuth.auth.signOut();
       setLoading(false);
       return;
     }
@@ -126,10 +127,10 @@ const AdminLogin = () => {
           </div>
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || checkingSession}
             className="w-full bg-primary text-primary-foreground font-semibold py-3 rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50"
           >
-            {loading ? "লগইন হচ্ছে..." : "লগইন করুন"}
+            {checkingSession ? "চেক হচ্ছে..." : loading ? "লগইন হচ্ছে..." : "লগইন করুন"}
           </button>
         </form>
       </motion.div>

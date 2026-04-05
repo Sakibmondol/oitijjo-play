@@ -6,9 +6,9 @@ import {
   Edit, Key, Save, Eye, EyeOff, Settings, Package
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
+import { adminAuth } from "@/lib/admin-auth";
 
 const sidebarItems = [
   { icon: LayoutDashboard, label: "ড্যাশবোর্ড", path: "/admin/dashboard" },
@@ -55,22 +55,24 @@ const AdminUsers = () => {
   const { isAdmin, checking: adminChecking } = useAdminAuth();
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await adminAuth.auth.signOut();
     navigate("/admin");
   };
 
   useEffect(() => {
-    fetchUsers();
-  }, []);
+    if (!adminChecking && isAdmin) {
+      void fetchUsers();
+    }
+  }, [adminChecking, isAdmin]);
 
   const fetchUsers = async () => {
     setLoading(true);
-    const { data: profiles } = await supabase
+    const { data: profiles } = await adminAuth
       .from("profiles")
       .select("*")
       .order("created_at", { ascending: false });
 
-    const { data: subs } = await supabase
+    const { data: subs } = await adminAuth
       .from("user_subscriptions")
       .select("user_id")
       .eq("is_active", true)
@@ -116,10 +118,13 @@ const AdminUsers = () => {
     if (!editingUser || !newName.trim()) return;
     setSaving(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-update-user", {
+      const { data: { session } } = await adminAuth.auth.getSession();
+      const { data, error } = await adminAuth.functions.invoke("admin-update-user", {
         body: { user_id: editingUser.user_id, action: "update_name", display_name: newName.trim() },
+        headers: { Authorization: `Bearer ${session?.access_token}` },
       });
       if (error) throw error;
+      if (data?.error) throw new Error(data.error);
       toast({ title: "সফল!", description: "ইউজারের নাম পরিবর্তন হয়েছে।" });
       closeEdit();
       fetchUsers();
@@ -136,10 +141,13 @@ const AdminUsers = () => {
     }
     setSaving(true);
     try {
-      const { data, error } = await supabase.functions.invoke("admin-update-user", {
+      const { data: { session } } = await adminAuth.auth.getSession();
+      const { data, error } = await adminAuth.functions.invoke("admin-update-user", {
         body: { user_id: editingUser.user_id, action: "update_password", password: newPassword },
+        headers: { Authorization: `Bearer ${session?.access_token}` },
       });
       if (error) throw error;
+      if (data?.error) throw new Error(data.error);
       toast({ title: "সফল!", description: "পাসওয়ার্ড পরিবর্তন হয়েছে।" });
       closeEdit();
     } catch (err: any) {

@@ -6,9 +6,9 @@ import {
   Mail, Key, Save, Eye, EyeOff, Package
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
+import { adminAuth } from "@/lib/admin-auth";
 
 const sidebarItems = [
   { icon: LayoutDashboard, label: "ড্যাশবোর্ড", path: "/admin/dashboard" },
@@ -38,7 +38,7 @@ const AdminSettings = () => {
   const { isAdmin, checking } = useAdminAuth();
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await adminAuth.auth.signOut();
     navigate("/admin");
   };
 
@@ -46,8 +46,8 @@ const AdminSettings = () => {
     if (!newEmail.trim()) return;
     setSavingEmail(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const { data, error } = await supabase.functions.invoke("admin-update-user", {
+      const { data: { session } } = await adminAuth.auth.getSession();
+      const { data, error } = await adminAuth.functions.invoke("admin-update-user", {
         body: { action: "update_admin_email", email: newEmail.trim() },
         headers: { Authorization: `Bearer ${session?.access_token}` },
       });
@@ -68,8 +68,8 @@ const AdminSettings = () => {
     }
     setSavingPassword(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const { data, error } = await supabase.functions.invoke("admin-update-user", {
+      const { data: { session } } = await adminAuth.auth.getSession();
+      const { data, error } = await adminAuth.functions.invoke("admin-update-user", {
         body: { action: "update_admin_password", password: newPassword },
         headers: { Authorization: `Bearer ${session?.access_token}` },
       });

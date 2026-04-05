@@ -6,8 +6,8 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSeries } from "@/context/SeriesContext";
-import { supabase } from "@/integrations/supabase/client";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
+import { adminAuth } from "@/lib/admin-auth";
 
 const sidebarItems = [
   { icon: LayoutDashboard, label: "ড্যাশবোর্ড", path: "/admin/dashboard" },
@@ -33,7 +33,7 @@ const AdminDashboard = () => {
   const { isAdmin, checking } = useAdminAuth();
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await adminAuth.auth.signOut();
     navigate("/admin");
   };
 
