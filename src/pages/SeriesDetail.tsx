@@ -173,12 +173,17 @@ const SeriesDetail = () => {
                 <button
                   key={ep.id}
                   onClick={() => setSelectedEpisode(i)}
-                  className={`w-10 h-10 rounded-lg text-xs font-bold flex items-center justify-center transition-all ${
+                  className={`relative w-10 h-10 rounded-lg text-xs font-bold flex items-center justify-center transition-all ${
                     selectedEpisode === i
                       ? "bg-primary text-primary-foreground scale-110 shadow-md"
-                      : "bg-secondary text-foreground hover:bg-secondary/80"
+                      : ep.isPremium
+                        ? "bg-yellow-500/15 text-yellow-400 border border-yellow-500/30 hover:bg-yellow-500/25"
+                        : "bg-secondary text-foreground hover:bg-secondary/80"
                   }`}
                 >
+                  {ep.isPremium && (
+                    <Lock size={7} className="absolute top-0.5 right-0.5 text-yellow-500" />
+                  )}
                   {ep.number}
                 </button>
               ))}
