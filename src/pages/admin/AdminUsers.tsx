@@ -52,8 +52,10 @@ const AdminUsers = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const handleLogout = () => {
-    localStorage.removeItem("adminLoggedIn");
+  const { isAdmin, checking: adminChecking } = useAdminAuth();
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
     navigate("/admin");
   };
 
