@@ -33,6 +33,10 @@ const AdminLogin = () => {
     e.preventDefault();
     setLoading(true);
 
+    // Save current customer session before admin login attempt
+    const { data: currentSession } = await supabase.auth.getSession();
+    const previousSession = currentSession?.session;
+
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
@@ -44,6 +48,13 @@ const AdminLogin = () => {
         description: "ইমেইল বা পাসওয়ার্ড ভুল হয়েছে।",
         variant: "destructive",
       });
+      // Restore previous customer session if login failed
+      if (previousSession) {
+        await supabase.auth.setSession({
+          access_token: previousSession.access_token,
+          refresh_token: previousSession.refresh_token,
+        });
+      }
       setLoading(false);
       return;
     }
@@ -59,10 +70,17 @@ const AdminLogin = () => {
     if (!roleData) {
       toast({
         title: "অ্যাক্সেস নেই",
-        description: "আপনার অ্যাডমিন অ্যাক্সেস নেই।",
+        description: "এই অ্যাকাউন্টের অ্যাডমিন অ্যাক্সেস নেই। শুধুমাত্র অ্যাডমিন ইমেইল দিয়ে লগইন করুন।",
         variant: "destructive",
       });
       await supabase.auth.signOut();
+      // Restore previous customer session
+      if (previousSession) {
+        await supabase.auth.setSession({
+          access_token: previousSession.access_token,
+          refresh_token: previousSession.refresh_token,
+        });
+      }
       setLoading(false);
       return;
     }
