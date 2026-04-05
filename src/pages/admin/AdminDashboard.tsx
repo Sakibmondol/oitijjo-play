@@ -30,10 +30,16 @@ const AdminDashboard = () => {
   const location = useLocation();
   const { allSeries } = useSeries();
 
-  const handleLogout = () => {
-    localStorage.removeItem("adminLoggedIn");
+  const { isAdmin, checking } = useAdminAuth();
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
     navigate("/admin");
   };
+
+  if (checking) {
+    return <div className="min-h-screen bg-background flex items-center justify-center text-muted-foreground">লোড হচ্ছে...</div>;
+  }
 
   const totalViews = allSeries.reduce((sum, s) => sum + s.views, 0);
   const totalEpisodes = allSeries.reduce((sum, s) => sum + s.seasons.reduce((sSum, season) => sSum + season.episodes.length, 0), 0);
