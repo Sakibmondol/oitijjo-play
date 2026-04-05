@@ -3,11 +3,12 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Film, Users, MessageSquare, Bell, DollarSign,
   LogOut, Menu, X, Megaphone, PlayCircle, CreditCard, Crown, Search, Crown as CrownIcon,
-  Edit, Key, Save, Eye, EyeOff
+  Edit, Key, Save, Eye, EyeOff, Settings, Package
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { useAdminAuth } from "@/hooks/useAdminAuth";
 
 const sidebarItems = [
   { icon: LayoutDashboard, label: "ড্যাশবোর্ড", path: "/admin/dashboard" },
@@ -20,6 +21,8 @@ const sidebarItems = [
   { icon: Megaphone, label: "অ্যাডস", path: "/admin/ads" },
   { icon: PlayCircle, label: "Watch Ads", path: "/admin/watch-ads" },
   { icon: CreditCard, label: "পেমেন্ট", path: "/admin/payments" },
+  { icon: Package, label: "প্যাকেজ সেটিংস", path: "/admin/packages" },
+  { icon: Settings, label: "সেটিংস", path: "/admin/settings" },
 ];
 
 interface UserProfile {
@@ -49,8 +52,10 @@ const AdminUsers = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const handleLogout = () => {
-    localStorage.removeItem("adminLoggedIn");
+  const { isAdmin, checking: adminChecking } = useAdminAuth();
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
     navigate("/admin");
   };
 

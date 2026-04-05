@@ -2,10 +2,12 @@ import { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, Film, Users, MessageSquare, Bell, DollarSign,
-  LogOut, Menu, X, TrendingUp, Eye, Star, Plus, Megaphone, PlayCircle, CreditCard, Crown, Package
+  LogOut, Menu, X, TrendingUp, Eye, Star, Plus, Megaphone, PlayCircle, CreditCard, Crown, Package, Settings
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSeries } from "@/context/SeriesContext";
+import { supabase } from "@/integrations/supabase/client";
+import { useAdminAuth } from "@/hooks/useAdminAuth";
 
 const sidebarItems = [
   { icon: LayoutDashboard, label: "ড্যাশবোর্ড", path: "/admin/dashboard" },
@@ -19,6 +21,7 @@ const sidebarItems = [
   { icon: PlayCircle, label: "Watch Ads", path: "/admin/watch-ads" },
   { icon: CreditCard, label: "পেমেন্ট", path: "/admin/payments" },
   { icon: Package, label: "প্যাকেজ সেটিংস", path: "/admin/packages" },
+  { icon: Settings, label: "সেটিংস", path: "/admin/settings" },
 ];
 
 const AdminDashboard = () => {
@@ -27,10 +30,16 @@ const AdminDashboard = () => {
   const location = useLocation();
   const { allSeries } = useSeries();
 
-  const handleLogout = () => {
-    localStorage.removeItem("adminLoggedIn");
+  const { isAdmin, checking } = useAdminAuth();
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
     navigate("/admin");
   };
+
+  if (checking) {
+    return <div className="min-h-screen bg-background flex items-center justify-center text-muted-foreground">লোড হচ্ছে...</div>;
+  }
 
   const totalViews = allSeries.reduce((sum, s) => sum + s.views, 0);
   const totalEpisodes = allSeries.reduce((sum, s) => sum + s.seasons.reduce((sSum, season) => sSum + season.episodes.length, 0), 0);
