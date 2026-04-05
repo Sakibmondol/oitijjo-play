@@ -21,6 +21,7 @@ const sidebarItems = [
   { icon: PlayCircle, label: "Watch Ads", path: "/admin/watch-ads" },
   { icon: CreditCard, label: "পেমেন্ট", path: "/admin/payments" },
   { icon: Package, label: "প্যাকেজ সেটিংস", path: "/admin/packages" },
+  { icon: Settings, label: "সেটিংস", path: "/admin/settings" },
 ];
 
 const AdminDashboard = () => {
