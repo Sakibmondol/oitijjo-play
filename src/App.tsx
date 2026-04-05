@@ -29,6 +29,7 @@ import AdminPayments from "./pages/admin/AdminPayments.tsx";
 import AdminPaymentSettings from "./pages/admin/AdminPaymentSettings.tsx";
 import AdminPackages from "./pages/admin/AdminPackages.tsx";
 import AdminPremiumMembers from "./pages/admin/AdminPremiumMembers.tsx";
+import AdminSettings from "./pages/admin/AdminSettings.tsx";
 import WatchAdInterstitial from "./pages/WatchAdInterstitial.tsx";
 
 const queryClient = new QueryClient();
