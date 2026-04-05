@@ -2,10 +2,12 @@ import { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, Film, Users, MessageSquare, Bell, DollarSign,
-  LogOut, Menu, X, TrendingUp, Eye, Star, Plus, Megaphone, PlayCircle, CreditCard, Crown, Package
+  LogOut, Menu, X, TrendingUp, Eye, Star, Plus, Megaphone, PlayCircle, CreditCard, Crown, Package, Settings
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSeries } from "@/context/SeriesContext";
+import { supabase } from "@/integrations/supabase/client";
+import { useAdminAuth } from "@/hooks/useAdminAuth";
 
 const sidebarItems = [
   { icon: LayoutDashboard, label: "ড্যাশবোর্ড", path: "/admin/dashboard" },
