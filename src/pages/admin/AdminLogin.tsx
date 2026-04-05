@@ -1,28 +1,74 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Lock, User } from "lucide-react";
 import { motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/context/AuthContext";
 
 const AdminLogin = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { user } = useAuth();
 
-  const handleLogin = (e: React.FormEvent) => {
+  // If already logged in, check admin role
+  useEffect(() => {
+    if (!user) return;
+    const checkAdmin = async () => {
+      const { data } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", user.id)
+        .eq("role", "admin")
+        .maybeSingle();
+      if (data) navigate("/admin/dashboard");
+    };
+    checkAdmin();
+  }, [user, navigate]);
+
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Demo login - in production use proper auth
-    if (email === "admin@cinestream.com" && password === "admin123") {
-      localStorage.setItem("adminLoggedIn", "true");
-      navigate("/admin/dashboard");
-    } else {
+    setLoading(true);
+
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+    if (error) {
       toast({
         title: "লগইন ব্যর্থ",
         description: "ইমেইল বা পাসওয়ার্ড ভুল হয়েছে।",
         variant: "destructive",
       });
+      setLoading(false);
+      return;
     }
+
+    // Check if user has admin role
+    const { data: roleData } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", data.user.id)
+      .eq("role", "admin")
+      .maybeSingle();
+
+    if (!roleData) {
+      toast({
+        title: "অ্যাক্সেস নেই",
+        description: "আপনার অ্যাডমিন অ্যাক্সেস নেই।",
+        variant: "destructive",
+      });
+      await supabase.auth.signOut();
+      setLoading(false);
+      return;
+    }
+
+    navigate("/admin/dashboard");
+    setLoading(false);
   };
 
   return (
@@ -42,10 +88,11 @@ const AdminLogin = () => {
             <User className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
             <input
               type="email"
-              placeholder="admin@cinestream.com"
+              placeholder="অ্যাডমিন ইমেইল"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full bg-secondary border border-border rounded-xl pl-10 pr-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+              required
             />
           </div>
           <div className="relative">
@@ -56,19 +103,17 @@ const AdminLogin = () => {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full bg-secondary border border-border rounded-xl pl-10 pr-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+              required
             />
           </div>
           <button
             type="submit"
-            className="w-full bg-primary text-primary-foreground font-semibold py-3 rounded-xl hover:opacity-90 transition-opacity"
+            disabled={loading}
+            className="w-full bg-primary text-primary-foreground font-semibold py-3 rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50"
           >
-            লগইন করুন
+            {loading ? "লগইন হচ্ছে..." : "লগইন করুন"}
           </button>
         </form>
-
-        <p className="text-center text-xs text-muted-foreground mt-6">
-          Demo: admin@cinestream.com / admin123
-        </p>
       </motion.div>
     </div>
   );
