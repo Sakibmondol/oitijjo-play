@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Film, Users, MessageSquare, Bell, DollarSign,
   LogOut, Menu, X, Megaphone, PlayCircle, CreditCard, Crown, Search, Crown as CrownIcon,
-  Edit, Key, Save, Eye, EyeOff
+  Edit, Key, Save, Eye, EyeOff, Settings, Package
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
