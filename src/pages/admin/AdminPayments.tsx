@@ -5,7 +5,7 @@ import {
   LogOut, Menu, X, Megaphone, PlayCircle, CreditCard, CheckCircle2, XCircle, Clock, Loader2
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { supabase } from "@/integrations/supabase/client";
+import { adminAuth as supabase } from "@/lib/admin-auth";
 import { toast } from "sonner";
 
 const sidebarItems = [

@@ -1,6 +1,7 @@
 import { createContext, useContext, ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { adminAuth } from "@/lib/admin-auth";
 import type { Series, Season, Episode } from "@/data/series";
 
 interface SeriesContextType {
@@ -104,7 +105,7 @@ export const SeriesProvider = ({ children }: { children: ReactNode }) => {
 
   const addSeries = async (series: Omit<Series, "id">): Promise<string> => {
     // Insert series
-    const { data: newSeries, error: sErr } = await supabase
+    const { data: newSeries, error: sErr } = await adminAuth
       .from("series")
       .insert({
         title: series.title,
@@ -123,7 +124,7 @@ export const SeriesProvider = ({ children }: { children: ReactNode }) => {
 
     // Insert seasons and episodes
     for (const season of series.seasons) {
-      const { data: newSeason, error: seErr } = await supabase
+      const { data: newSeason, error: seErr } = await adminAuth
         .from("seasons")
         .insert({
           series_id: newSeries.id,
@@ -144,7 +145,7 @@ export const SeriesProvider = ({ children }: { children: ReactNode }) => {
           is_premium: ep.isPremium,
           video_url: ep.videoUrl || "",
         }));
-        const { error: epErr } = await supabase.from("episodes").insert(epInserts);
+        const { error: epErr } = await adminAuth.from("episodes").insert(epInserts);
         if (epErr) throw epErr;
       }
     }
@@ -154,7 +155,7 @@ export const SeriesProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const deleteSeries = async (id: string) => {
-    const { error } = await supabase.from("series").delete().eq("id", id);
+    const { error } = await adminAuth.from("series").delete().eq("id", id);
     if (error) throw error;
     queryClient.invalidateQueries({ queryKey: ["series"] });
   };
@@ -171,17 +172,17 @@ export const SeriesProvider = ({ children }: { children: ReactNode }) => {
     if (updated.status !== undefined) seriesUpdate.status = updated.status;
 
     if (Object.keys(seriesUpdate).length > 0) {
-      const { error } = await supabase.from("series").update(seriesUpdate).eq("id", id);
+      const { error } = await adminAuth.from("series").update(seriesUpdate).eq("id", id);
       if (error) throw error;
     }
 
     // If seasons are updated, delete old and re-insert
     if (updated.seasons) {
       // Delete existing seasons (cascade deletes episodes)
-      await supabase.from("seasons").delete().eq("series_id", id);
+      await adminAuth.from("seasons").delete().eq("series_id", id);
 
       for (const season of updated.seasons) {
-        const { data: newSeason, error: seErr } = await supabase
+        const { data: newSeason, error: seErr } = await adminAuth
           .from("seasons")
           .insert({
             series_id: id,
@@ -202,7 +203,7 @@ export const SeriesProvider = ({ children }: { children: ReactNode }) => {
             is_premium: ep.isPremium,
             video_url: ep.videoUrl || "",
           }));
-          const { error: epErr } = await supabase.from("episodes").insert(epInserts);
+          const { error: epErr } = await adminAuth.from("episodes").insert(epInserts);
           if (epErr) throw epErr;
         }
       }

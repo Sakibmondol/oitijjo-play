@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { adminAuth } from "@/lib/admin-auth";
 
 export interface Ad {
   id: string;
@@ -38,35 +39,29 @@ export function useAds(position?: string) {
   });
 
   const addAd = async (ad: Partial<Ad>) => {
-    const { error } = await supabase.from("ads" as any).insert(ad as any);
+    const { error } = await adminAuth.from("ads" as any).insert(ad as any);
     if (error) throw error;
     queryClient.invalidateQueries({ queryKey: ["ads"] });
   };
 
   const updateAd = async (id: string, updates: Partial<Ad>) => {
-    const { error } = await supabase.from("ads" as any).update(updates as any).eq("id", id);
+    const { error } = await adminAuth.from("ads" as any).update(updates as any).eq("id", id);
     if (error) throw error;
     queryClient.invalidateQueries({ queryKey: ["ads"] });
   };
 
   const deleteAd = async (id: string) => {
-    const { error } = await supabase.from("ads" as any).delete().eq("id", id);
+    const { error } = await adminAuth.from("ads" as any).delete().eq("id", id);
     if (error) throw error;
     queryClient.invalidateQueries({ queryKey: ["ads"] });
   };
 
   const trackView = async (id: string) => {
-    try {
-      const { data } = await (supabase.from("ads" as any).select("views").eq("id", id).single() as any);
-      if (data) await (supabase.from("ads" as any).update({ views: ((data as any).views || 0) + 1 }).eq("id", id) as any);
-    } catch {}
+    try { await supabase.rpc("increment_ad_view" as any, { _id: id } as any); } catch {}
   };
 
   const trackClick = async (id: string) => {
-    try {
-      const { data } = await (supabase.from("ads" as any).select("clicks").eq("id", id).single() as any);
-      if (data) await (supabase.from("ads" as any).update({ clicks: ((data as any).clicks || 0) + 1 }).eq("id", id) as any);
-    } catch {}
+    try { await supabase.rpc("increment_ad_click" as any, { _id: id } as any); } catch {}
   };
 
   // Filter by schedule

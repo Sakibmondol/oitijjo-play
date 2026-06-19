@@ -512,6 +512,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      increment_ad_click: { Args: { _id: string }; Returns: undefined }
+      increment_ad_view: { Args: { _id: string }; Returns: undefined }
+      increment_watch_ad_click: { Args: { _id: string }; Returns: undefined }
+      increment_watch_ad_view: { Args: { _id: string }; Returns: undefined }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"

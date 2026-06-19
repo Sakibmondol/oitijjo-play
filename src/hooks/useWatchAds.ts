@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { adminAuth } from "@/lib/admin-auth";
 
 export interface WatchAd {
   id: string;
@@ -34,35 +35,29 @@ export function useWatchAds() {
   const activeWatchAds = watchAds.filter((a) => a.is_active);
 
   const addWatchAd = async (ad: Partial<WatchAd>) => {
-    const { error } = await supabase.from("watch_ads" as any).insert(ad as any);
+    const { error } = await adminAuth.from("watch_ads" as any).insert(ad as any);
     if (error) throw error;
     queryClient.invalidateQueries({ queryKey: ["watch_ads"] });
   };
 
   const updateWatchAd = async (id: string, updates: Partial<WatchAd>) => {
-    const { error } = await supabase.from("watch_ads" as any).update(updates as any).eq("id", id);
+    const { error } = await adminAuth.from("watch_ads" as any).update(updates as any).eq("id", id);
     if (error) throw error;
     queryClient.invalidateQueries({ queryKey: ["watch_ads"] });
   };
 
   const deleteWatchAd = async (id: string) => {
-    const { error } = await supabase.from("watch_ads" as any).delete().eq("id", id);
+    const { error } = await adminAuth.from("watch_ads" as any).delete().eq("id", id);
     if (error) throw error;
     queryClient.invalidateQueries({ queryKey: ["watch_ads"] });
   };
 
   const trackView = async (id: string) => {
-    try {
-      const { data } = await (supabase.from("watch_ads" as any).select("views").eq("id", id).single() as any);
-      if (data) await (supabase.from("watch_ads" as any).update({ views: ((data as any).views || 0) + 1 }).eq("id", id) as any);
-    } catch {}
+    try { await supabase.rpc("increment_watch_ad_view" as any, { _id: id } as any); } catch {}
   };
 
   const trackClick = async (id: string) => {
-    try {
-      const { data } = await (supabase.from("watch_ads" as any).select("clicks").eq("id", id).single() as any);
-      if (data) await (supabase.from("watch_ads" as any).update({ clicks: ((data as any).clicks || 0) + 1 }).eq("id", id) as any);
-    } catch {}
+    try { await supabase.rpc("increment_watch_ad_click" as any, { _id: id } as any); } catch {}
   };
 
   // Get a random active watch ad

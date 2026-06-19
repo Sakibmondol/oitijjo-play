@@ -15,14 +15,6 @@ export function usePremium() {
     }
 
     const check = async () => {
-      // Deactivate any expired subscriptions
-      await supabase
-        .from("user_subscriptions")
-        .update({ is_active: false })
-        .eq("user_id", user.id)
-        .eq("is_active", true)
-        .lt("expires_at", new Date().toISOString());
-
       const { data } = await supabase
         .from("user_subscriptions")
         .select("id, expires_at, is_active")
