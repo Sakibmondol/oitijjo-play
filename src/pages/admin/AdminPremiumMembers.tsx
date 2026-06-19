@@ -5,7 +5,7 @@ import {
   LogOut, Menu, X, Megaphone, PlayCircle, CreditCard, Crown, Clock, UserCheck, Package
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { supabase } from "@/integrations/supabase/client";
+import { adminAuth as supabase } from "@/lib/admin-auth";
 import { useNavigate } from "react-router-dom";
 
 const sidebarItems = [

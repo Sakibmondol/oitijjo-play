@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Send, Bell, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { adminAuth as supabase } from "@/lib/admin-auth";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 const AdminNotifications = () => {

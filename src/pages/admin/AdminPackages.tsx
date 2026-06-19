@@ -6,7 +6,7 @@ import {
   Plus, Edit2, Trash2, Save, XCircle
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { supabase } from "@/integrations/supabase/client";
+import { adminAuth as supabase } from "@/lib/admin-auth";
 import { toast } from "sonner";
 
 const sidebarItems = [
