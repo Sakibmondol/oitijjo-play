@@ -4,6 +4,15 @@
 @tailwind components;
 @tailwind utilities;
 
+#lovable-badge,
+#lovable-badge-wrapper,
+a[href*="lovable.dev"][id*="badge"] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
 @layer base {
   :root {
     --background: 220 20% 7%;
