@@ -106,3 +106,56 @@ a[href*="lovable.dev"][id*="badge"] {
     display: none;
   }
 }
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 220 20% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 220 20% 10%;
+    --muted-foreground: 220 10% 35%;
+    --border: 220 10% 80%;
+    --secondary: 220 10% 94%;
+  }
+
+  body {
+    background: hsl(var(--background)) !important;
+    color: hsl(var(--foreground)) !important;
+  }
+
+  .earnings-report {
+    min-height: auto !important;
+    background: hsl(var(--background)) !important;
+  }
+
+  .earnings-report header {
+    position: static !important;
+    border-bottom: 1px solid hsl(var(--border));
+  }
+
+  .earnings-export-actions,
+  .earnings-back-link {
+    display: none !important;
+  }
+
+  .earnings-report .glass {
+    background: hsl(var(--card)) !important;
+    border-color: hsl(var(--border)) !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+  }
+
+  .earnings-report td,
+  .earnings-report .text-muted-foreground {
+    color: hsl(var(--foreground)) !important;
+  }
+
+  .earnings-report table,
+  .earnings-report tr {
+    break-inside: avoid;
+  }
+}
