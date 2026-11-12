@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
-import { ArrowLeft, DollarSign, TrendingUp, CreditCard, Users } from "lucide-react";
+import { ArrowLeft, DollarSign, TrendingUp, CreditCard, Users, Download, FileText } from "lucide-react";
 import { motion } from "framer-motion";
+import { Button } from "@/components/ui/button";
 
 const earningsData = [
   { month: "জানুয়ারি", amount: 12500 },
@@ -17,25 +18,66 @@ const transactions = [
 
 const AdminEarnings = () => {
   const totalEarnings = earningsData.reduce((sum, e) => sum + e.amount, 0);
+  const stats = [
+    { label: "মোট আয়", value: `৳${totalEarnings.toLocaleString()}`, icon: DollarSign, color: "text-green-400" },
+    { label: "এই মাসে", value: "৳45,200", icon: TrendingUp, color: "text-primary" },
+    { label: "প্রিমিয়াম ইউজার", value: "128", icon: Users, color: "text-accent" },
+    { label: "পেমেন্ট সংখ্যা", value: "342", icon: CreditCard, color: "text-yellow-400" },
+  ];
+
+  const exportCsv = () => {
+    const rows: Array<Array<string | number>> = [
+      ["আর্নিংস রিপোর্ট"],
+      [],
+      ["সারসংক্ষেপ"],
+      ["বিবরণ", "পরিমাণ"],
+      ...stats.map(({ label, value }) => [label, value]),
+      [],
+      ["মাসিক আয়"],
+      ["মাস", "পরিমাণ"],
+      ...earningsData.map(({ month, amount }) => [month, amount]),
+      [],
+      ["সাম্প্রতিক লেনদেন"],
+      ["ইউজার", "প্ল্যান", "পরিমাণ", "পদ্ধতি", "তারিখ"],
+      ...transactions.map(({ user, plan, amount, method, date }) => [user, plan, amount, method, date]),
+    ];
+    const csv = rows
+      .map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(","))
+      .join("\r\n");
+    const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "earnings-report.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  };
+
+  const exportPdf = () => window.print();
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-40 glass border-b border-border px-4 lg:px-8 py-4 flex items-center gap-3">
-        <Link to="/admin/dashboard" className="text-muted-foreground hover:text-foreground">
+    <div className="earnings-report min-h-screen bg-background">
+      <header className="sticky top-0 z-40 glass border-b border-border px-4 lg:px-8 py-4 flex flex-wrap items-center gap-3">
+        <Link to="/admin/dashboard" className="earnings-back-link text-muted-foreground hover:text-foreground">
           <ArrowLeft size={20} />
         </Link>
-        <h2 className="font-display text-2xl tracking-wide">আর্নিংস রিপোর্ট</h2>
+        <h2 className="font-display text-2xl tracking-wide flex-1">আর্নিংস রিপোর্ট</h2>
+        <div className="earnings-export-actions flex items-center gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={exportCsv}>
+            <Download aria-hidden="true" /> CSV
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={exportPdf}>
+            <FileText aria-hidden="true" /> PDF
+          </Button>
+        </div>
       </header>
 
       <div className="p-4 lg:p-8 space-y-8">
         {/* Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[
-            { label: "মোট আয়", value: `৳${totalEarnings.toLocaleString()}`, icon: DollarSign, color: "text-green-400" },
-            { label: "এই মাসে", value: "৳45,200", icon: TrendingUp, color: "text-primary" },
-            { label: "প্রিমিয়াম ইউজার", value: "128", icon: Users, color: "text-accent" },
-            { label: "পেমেন্ট সংখ্যা", value: "342", icon: CreditCard, color: "text-yellow-400" },
-          ].map((stat, i) => (
+          {stats.map((stat, i) => (
             <motion.div
               key={stat.label}
               initial={{ opacity: 0, y: 20 }}
