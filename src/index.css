@@ -149,6 +149,11 @@ a[href*="lovable.dev"][id*="badge"] {
     box-shadow: none !important;
   }
 
+  .earnings-report td,
+  .earnings-report .text-muted-foreground {
+    color: hsl(var(--foreground)) !important;
+  }
+
   .earnings-report table,
   .earnings-report tr {
     break-inside: avoid;
