@@ -4,6 +4,8 @@ import { ArrowLeft, Plus, Trash2, ChevronDown, ChevronUp, Save } from "lucide-re
 import { useToast } from "@/hooks/use-toast";
 import { useSeries } from "@/context/SeriesContext";
 import type { Season } from "@/data/series";
+import BengaliSummaryDraft from "@/components/admin/BengaliSummaryDraft";
+import type { SummaryInput } from "@/lib/series-summary";
 
 interface EpisodeForm { title: string; duration: string; isPremium: boolean; videoUrl: string; }
 interface SeasonForm { title: string; episodes: EpisodeForm[]; isOpen: boolean; }
@@ -53,6 +55,21 @@ const AdminSeriesAdd = () => {
 
   const inp = "w-full bg-secondary border border-border rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary";
   const sinp = "bg-secondary border border-border rounded-lg px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary";
+  const summaryInput: SummaryInput = {
+    title,
+    genres: genre.split(",").map((value) => value.trim()).filter(Boolean),
+    releaseDate,
+    status,
+    rating: Number.parseFloat(rating) || 0,
+    seasons: seasons.map((season) => ({
+      title: season.title,
+      episodes: season.episodes.filter((episode) => episode.title.trim()).map((episode) => ({
+        title: episode.title,
+        duration: episode.duration || "তথ্য দেওয়া হয়নি",
+        isPremium: episode.isPremium,
+      })),
+    })),
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -80,6 +97,8 @@ const AdminSeriesAdd = () => {
               {thumbnailPreview && <img src={thumbnailPreview} alt="Preview" className="mt-2 w-20 h-12 object-cover rounded" onError={(e) => (e.currentTarget.style.display = 'none')} onLoad={(e) => (e.currentTarget.style.display = 'block')} />}
             </div>
           </div>
+
+          <BengaliSummaryDraft input={summaryInput} onApprove={setDescription} />
 
           {/* Seasons */}
           <div className="space-y-2.5">
