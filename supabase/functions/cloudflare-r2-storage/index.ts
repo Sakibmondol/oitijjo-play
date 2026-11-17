@@ -195,13 +195,12 @@ const listVideoObjects = async (r2: AwsClient, accountId: string, bucketName: st
     .filter((item): item is NonNullable<typeof item> => item !== null);
 };
 
-const encodeXmlCorsRules = (rules: Array<{ origins: string[]; methods: string[] }>, newOrigin: string) => {
-  const entries = rules.map((rule) => ({ origin: rule.origins[0] ?? "", methods: rule.methods }));
-  entries.push({ origin: newOrigin, methods: ["PUT", "GET", "HEAD"] });
-  const unique = new Map(entries.map((entry) => [`${entry.origin}:${entry.methods.join(",")}`, entry]));
-  const xmlRules = [...unique.values()].map(({ origin, methods }) =>
-    `<CORSRule><AllowedOrigin>${escapeXml(origin)}</AllowedOrigin>${methods.map((method) => `<AllowedMethod>${escapeXml(method)}</AllowedMethod>`).join("")}<AllowedHeader>*</AllowedHeader><ExposeHeader>ETag</ExposeHeader><MaxAgeSeconds>3600</MaxAgeSeconds></CORSRule>`
-  ).join("");
+const encodeXmlCorsRules = (xml: string, newOrigin: string) => {
+  const currentRules = [...xml.matchAll(/<CORSRule>([\s\S]*?)<\/CORSRule>/gi)]
+    .map((match) => match[0] ?? "")
+    .join("");
+  const addedRule = `<CORSRule><AllowedOrigin>${escapeXml(newOrigin)}</AllowedOrigin><AllowedMethod>PUT</AllowedMethod><AllowedMethod>GET</AllowedMethod><AllowedMethod>HEAD</AllowedMethod><AllowedHeader>*</AllowedHeader><ExposeHeader>ETag</ExposeHeader><MaxAgeSeconds>3600</MaxAgeSeconds></CORSRule>`;
+  const xmlRules = `${currentRules}${addedRule}`;
   return `<?xml version="1.0" encoding="UTF-8"?><CORSConfiguration>${xmlRules}</CORSConfiguration>`;
 };
 
@@ -318,7 +317,7 @@ Deno.serve(async (request) => {
       const rules = getCorsRules(currentXml);
       const alreadyAllowsUploads = rules.some((rule) => rule.origins.includes(origin) && rule.methods.includes("PUT"));
       if (!alreadyAllowsUploads) {
-        const mergedXml = encodeXmlCorsRules(rules, origin);
+        const mergedXml = encodeXmlCorsRules(currentXml, origin);
         const response = await r2.fetch(`${getR2ObjectUrl(accountId, bucketName)}?cors`, {
           method: "PUT",
           headers: { "Content-Type": "application/xml" },
