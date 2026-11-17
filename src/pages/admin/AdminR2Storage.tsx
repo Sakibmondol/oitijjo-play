@@ -34,7 +34,7 @@ type R2Video = {
 
 type R2Overview = {
   accountUsageBytes: number | null;
-  accountObjectCount: number | null;
+  bucketObjectCount: number | null;
   pendingMultipartUploads: number | null;
   metricsDate: string | null;
   bucket: { name: string; location: string | null; createdAt: string | null };
@@ -251,7 +251,7 @@ const AdminR2Storage = () => {
           </div>
           <div className="glass rounded-md p-4">
             <p className="text-xs text-muted-foreground">মোট R2 অবজেক্ট</p>
-            <p className="mt-2 font-display text-2xl">{overview?.accountObjectCount === null || overview?.accountObjectCount === undefined ? "—" : overview.accountObjectCount.toLocaleString("bn-BD")}</p>
+            <p className="mt-2 font-display text-2xl">{overview?.bucketObjectCount === null || overview?.bucketObjectCount === undefined ? "—" : overview.bucketObjectCount.toLocaleString("bn-BD")}</p>
             <p className="mt-1 text-[11px] text-muted-foreground">এই bucket-এর মোট ফাইল</p>
           </div>
         </section>
