@@ -63,13 +63,14 @@ async function invokeR2<T>(body: Record<string, unknown>): Promise<T> {
   if (error) {
     if (error instanceof FunctionsHttpError) {
       const details = await error.context.text().catch(() => "");
+      let parsed: { error?: string; status?: number; details?: string; requiredPermission?: string } | null = null;
       try {
-        const parsed = JSON.parse(details) as { error?: string; status?: number; details?: string; requiredPermission?: string };
-        const message = [parsed.error, parsed.requiredPermission, parsed.details].filter(Boolean).join(" — ");
-        throw new Error(message || error.message);
-      } catch (parseError) {
-        if (parseError instanceof Error && parseError.message !== error.message) throw parseError;
+        parsed = JSON.parse(details) as typeof parsed;
+      } catch {
+        parsed = null;
       }
+      const message = parsed ? [parsed.error, parsed.requiredPermission, parsed.details].filter(Boolean).join(" — ") : "";
+      if (message) throw new Error(message);
     }
     throw new Error(error.message || "R2 অনুরোধটি সম্পন্ন হয়নি।");
   }
