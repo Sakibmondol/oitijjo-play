@@ -124,7 +124,7 @@ const getR2Metrics = async (accountId: string, bucketName: string) => {
   }`;
   const now = new Date();
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-  const response = await fetch(`${GATEWAY_URL}/graphql`, {
+  const response = await fetch("https://connector-gateway.lovable.dev/cloudflare/client/v4/graphql", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${lovableApiKey}`,
@@ -153,7 +153,7 @@ const getR2Metrics = async (accountId: string, bucketName: string) => {
   }
   const errors = envelope?.errors?.map((error) => error.message).filter(Boolean).join("; ");
   if (!response.ok || errors || !envelope) {
-    throw new ProviderError(response.status, errors || rawBody || "Analytics returned an empty response.", "Analytics Read");
+    throw new ProviderError(response.status || 502, errors || rawBody || "Analytics returned an empty response.", "Analytics Read");
   }
   return envelope.data?.viewer?.accounts?.[0]?.r2StorageAdaptiveGroups?.[0] ?? null;
 };
@@ -196,12 +196,21 @@ const listVideoObjects = async (r2: AwsClient, accountId: string, bucketName: st
 };
 
 const encodeXmlCorsRules = (xml: string, newOrigin: string) => {
-  const currentRules = [...xml.matchAll(/<CORSRule>([\s\S]*?)<\/CORSRule>/gi)]
-    .map((match) => match[0] ?? "")
-    .join("");
+  const rules = [...xml.matchAll(/<CORSRule>([\s\S]*?)<\/CORSRule>/gi)].map((match) => {
+    const rule = match[1] ?? "";
+    const valuesFor = (tag: string) => [...rule.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)<\\/${tag}>`, "gi"))]
+      .map((value) => value[1]?.trim() ?? "")
+      .filter(Boolean);
+    const origins = valuesFor("AllowedOrigin");
+    const methods = valuesFor("AllowedMethod");
+    const headers = valuesFor("AllowedHeader");
+    const exposeHeaders = valuesFor("ExposeHeader");
+    const maxAge = Number(valuesFor("MaxAgeSeconds")[0] ?? "0");
+    const optional = (values: string[], tag: string) => values.map((value) => `<${tag}>${value}</${tag}>`).join("");
+    return `<CORSRule>${optional(origins, "AllowedOrigin")}${optional(methods, "AllowedMethod")}${optional(headers, "AllowedHeader")}${optional(exposeHeaders, "ExposeHeader")}${maxAge > 0 ? `<MaxAgeSeconds>${maxAge}</MaxAgeSeconds>` : ""}</CORSRule>`;
+  }).join("");
   const addedRule = `<CORSRule><AllowedOrigin>${escapeXml(newOrigin)}</AllowedOrigin><AllowedMethod>PUT</AllowedMethod><AllowedMethod>GET</AllowedMethod><AllowedMethod>HEAD</AllowedMethod><AllowedHeader>*</AllowedHeader><ExposeHeader>ETag</ExposeHeader><MaxAgeSeconds>3600</MaxAgeSeconds></CORSRule>`;
-  const xmlRules = `${currentRules}${addedRule}`;
-  return `<?xml version="1.0" encoding="UTF-8"?><CORSConfiguration>${xmlRules}</CORSConfiguration>`;
+  return `<?xml version="1.0" encoding="UTF-8"?><CORSConfiguration>${rules}${addedRule}</CORSConfiguration>`;
 };
 
 const sendProviderError = (error: ProviderError) => jsonResponse({
