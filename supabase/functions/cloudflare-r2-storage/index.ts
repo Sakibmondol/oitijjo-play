@@ -8,7 +8,7 @@ const PAGE_SIZE = 50;
 const ALLOWED_VIDEO_EXTENSIONS = new Set(["mp4", "m4v", "mov", "webm", "mkv", "avi"]);
 const corsHeaders = {
   ...supabaseCorsHeaders,
-  "Access-Control-Allow-Headers": `${supabaseCorsHeaders["Access-Control-Allow-Headers"]}, x-r2-action, x-r2-file-name`,
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
 type CloudflareEnvelope = {
@@ -103,6 +103,108 @@ const getBucketCorsXml = async (r2: AwsClient, accountId: string, bucketName: st
   throw new Error(`R2 bucket CORS could not be read [${response.status}]: ${xml}`);
 };
 
+const getR2Metrics = async (accountId: string, bucketName: string) => {
+  const lovableApiKey = Deno.env.get("LOVABLE_API_KEY");
+  const cloudflareApiKey = Deno.env.get("CLOUDFLARE_API_KEY");
+  if (!lovableApiKey || !cloudflareApiKey) throw new Error("Cloudflare সংযোগের তথ্য পাওয়া যাচ্ছে না।");
+
+  const query = `query R2StorageOverview($accountTag: String!, $since: Time!, $until: Time!, $bucketName: String!) {
+    viewer {
+      accounts(filter: { accountTag: $accountTag }) {
+        r2StorageAdaptiveGroups(
+          limit: 1
+          filter: { datetime_geq: $since, datetime_leq: $until, bucketName: $bucketName }
+          orderBy: [datetime_DESC]
+        ) {
+          max { payloadSize objectCount uploadCount metadataSize }
+          dimensions { datetime }
+        }
+      }
+    }
+  }`;
+  const now = new Date();
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const response = await fetch(`${GATEWAY_URL}/graphql`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${lovableApiKey}`,
+      "X-Connection-Api-Key": cloudflareApiKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      query,
+      variables: {
+        accountTag: accountId,
+        since: thirtyDaysAgo.toISOString(),
+        until: now.toISOString(),
+        bucketName,
+      },
+    }),
+  });
+  const rawBody = await response.text();
+  let envelope: {
+    errors?: Array<{ message?: string }>;
+    data?: { viewer?: { accounts?: Array<{ r2StorageAdaptiveGroups?: Array<{ max?: { payloadSize?: number; objectCount?: number; uploadCount?: number; metadataSize?: number }; dimensions?: { datetime?: string } }> }> } };
+  } | null = null;
+  try {
+    envelope = JSON.parse(rawBody);
+  } catch {
+    envelope = null;
+  }
+  const errors = envelope?.errors?.map((error) => error.message).filter(Boolean).join("; ");
+  if (!response.ok || errors || !envelope) {
+    throw new ProviderError(response.status, errors || rawBody || "Analytics returned an empty response.", "Analytics Read");
+  }
+  return envelope.data?.viewer?.accounts?.[0]?.r2StorageAdaptiveGroups?.[0] ?? null;
+};
+
+const xmlValue = (xml: string, tag: string) => {
+  const escapedTag = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = new RegExp(`<${escapedTag}>([\\s\\S]*?)<\\/${escapedTag}>`, "i").exec(xml);
+  return match?.[1]
+    ?.replaceAll("&amp;", "&")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&apos;", "'")
+    .trim() ?? "";
+};
+
+const listVideoObjects = async (r2: AwsClient, accountId: string, bucketName: string) => {
+  const url = new URL(getR2ObjectUrl(accountId, bucketName));
+  url.searchParams.set("list-type", "2");
+  url.searchParams.set("max-keys", String(PAGE_SIZE));
+  url.searchParams.set("prefix", "videos/");
+  const response = await r2.fetch(url.toString());
+  const xml = await response.text();
+  if (!response.ok) throw new ProviderError(response.status, xml, "Workers R2 Storage Read");
+
+  return [...xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/gi)]
+    .map((match) => {
+      const item = match[1] ?? "";
+      const key = xmlValue(item, "Key");
+      const extension = key.split(".").pop()?.toLowerCase() ?? "";
+      if (!key || !ALLOWED_VIDEO_EXTENSIONS.has(extension)) return null;
+      return {
+        key,
+        size: safeInteger(Number(xmlValue(item, "Size"))),
+        lastModified: xmlValue(item, "LastModified") || null,
+        etag: xmlValue(item, "ETag").replace(/^"|"$/g, "") || null,
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+};
+
+const encodeXmlCorsRules = (rules: Array<{ origins: string[]; methods: string[] }>, newOrigin: string) => {
+  const entries = rules.map((rule) => ({ origin: rule.origins[0] ?? "", methods: rule.methods }));
+  entries.push({ origin: newOrigin, methods: ["PUT", "GET", "HEAD"] });
+  const unique = new Map(entries.map((entry) => [`${entry.origin}:${entry.methods.join(",")}`, entry]));
+  const xmlRules = [...unique.values()].map(({ origin, methods }) =>
+    `<CORSRule><AllowedOrigin>${escapeXml(origin)}</AllowedOrigin>${methods.map((method) => `<AllowedMethod>${escapeXml(method)}</AllowedMethod>`).join("")}<AllowedHeader>*</AllowedHeader><ExposeHeader>ETag</ExposeHeader><MaxAgeSeconds>3600</MaxAgeSeconds></CORSRule>`
+  ).join("");
+  return `<?xml version="1.0" encoding="UTF-8"?><CORSConfiguration>${xmlRules}</CORSConfiguration>`;
+};
+
 const sendProviderError = (error: ProviderError) => jsonResponse({
   error: error.status === 403
     ? "Cloudflare R2-এর জন্য API টোকেনে প্রয়োজনীয় অনুমতি নেই।"
@@ -146,56 +248,39 @@ Deno.serve(async (request) => {
   }
 
   const accountPath = `/accounts/${accountId}/r2`;
-  const r2Action = request.headers.get("x-r2-action");
+  let body: { action?: unknown; fileName?: unknown; contentType?: unknown; size?: unknown; key?: unknown; confirm?: unknown };
+  try {
+    body = await request.json() as { action?: unknown };
+  } catch {
+    return jsonResponse({ error: "অনুরোধের তথ্য পড়া যায়নি।" }, 400);
+  }
 
-  if (r2Action === "upload") {
-    const originalName = request.headers.get("x-r2-file-name") ?? "";
-    let fileName = originalName;
-    try {
-      fileName = decodeURIComponent(originalName);
-    } catch {
-      return jsonResponse({ error: "ভিডিও ফাইলের নাম সঠিক নয়।" }, 400);
-    }
+  if (body.action === "upload") {
+    const fileName = typeof body.fileName === "string" ? body.fileName.trim() : "";
+    const contentType = typeof body.contentType === "string" ? body.contentType.split(";")[0]?.trim().toLowerCase() : "";
     const extension = fileName.split(".").pop()?.toLowerCase() ?? "";
-    const contentType = request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() || "application/octet-stream";
+    const size = safeInteger(body.size);
     if (!fileName || fileName.length > 255 || (!contentType.startsWith("video/") && !ALLOWED_VIDEO_EXTENSIONS.has(extension))) {
       return jsonResponse({ error: "শুধু ভিডিও ফাইল আপলোড করা যাবে।" }, 400);
     }
-    const declaredSize = Number(request.headers.get("Content-Length") ?? "0");
-    if (!Number.isFinite(declaredSize) || declaredSize <= 0) return jsonResponse({ error: "ভিডিও ফাইলের আকার যাচাই করা যায়নি।" }, 400);
-    if (declaredSize > MAX_UPLOAD_BYTES) return jsonResponse({ error: "একটি ভিডিও ফাইল সর্বোচ্চ 5 GiB হতে পারে।" }, 413);
-
+    if (size <= 0) return jsonResponse({ error: "খালি ভিডিও আপলোড করা যাবে না।" }, 400);
+    if (size > MAX_UPLOAD_BYTES) return jsonResponse({ error: "একটি ভিডিও ফাইল সর্বোচ্চ 5 GiB হতে পারে।" }, 413);
     const safeExtension = /^[a-z0-9]{1,8}$/.test(extension) ? extension : "mp4";
-    const safeBaseName = fileName
-      .replace(/\.[^.]*$/, "")
-      .normalize("NFKD")
-      .replace(/[^a-zA-Z0-9_-]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 80) || "video";
+    const safeBaseName = fileName.replace(/\.[^.]*$/, "").normalize("NFKD").replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "video";
     const objectKey = `videos/${Date.now()}-${crypto.randomUUID()}-${safeBaseName}.${safeExtension}`;
-
     try {
       const r2 = getS3Client();
       const uploadUrl = new URL(getR2ObjectUrl(accountId, bucketName, objectKey));
       uploadUrl.searchParams.set("X-Amz-Expires", "900");
-      const signedRequest = await r2.sign(new Request(uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": contentType },
-      }), { aws: { signQuery: true } });
-      return jsonResponse({ uploadUrl: signedRequest.url, key: objectKey, contentType, expiresIn: 900 });
+      const signedRequest = await r2.sign(new Request(uploadUrl, { method: "PUT", headers: { "Content-Type": contentType || "application/octet-stream" } }), { aws: { signQuery: true } });
+      return jsonResponse({ uploadUrl: signedRequest.url, key: objectKey, contentType: contentType || "application/octet-stream", expiresIn: 900 });
     } catch (error) {
-      console.error("Cloudflare R2 upload failed:", error instanceof Error ? error.message : "Unknown error");
-      return jsonResponse({ error: "ভিডিওটি R2-তে আপলোড করা যায়নি।" }, 502);
+      console.error("Cloudflare R2 upload signing failed:", error instanceof Error ? error.message : "Unknown error");
+      return jsonResponse({ error: "ভিডিও আপলোডের নিরাপদ লিংক তৈরি করা যায়নি।" }, 502);
     }
   }
 
-  if (r2Action === "download") {
-    let body: { key?: unknown };
-    try {
-      body = await request.json() as { key?: unknown };
-    } catch {
-      return jsonResponse({ error: "অনুরোধের তথ্য পড়া যায়নি।" }, 400);
-    }
+  if (body.action === "download") {
     if (typeof body.key !== "string" || !body.key.startsWith("videos/") || body.key.length > 1024 || body.key.includes("..")) {
       return jsonResponse({ error: "ভিডিও ফাইলটি পাওয়া যায়নি।" }, 400);
     }
@@ -211,13 +296,7 @@ Deno.serve(async (request) => {
     }
   }
 
-  if (r2Action === "configure-cors") {
-    let body: { confirm?: unknown };
-    try {
-      body = await request.json() as { confirm?: unknown };
-    } catch {
-      return jsonResponse({ error: "অনুরোধের তথ্য পড়া যায়নি।" }, 400);
-    }
+  if (body.action === "configure-cors") {
     if (body.confirm !== true) return jsonResponse({ error: "আপলোড চালু করার আগে নিশ্চিত করুন।" }, 400);
     const origin = request.headers.get("Origin") ?? "";
     let parsedOrigin: URL;
@@ -226,19 +305,20 @@ Deno.serve(async (request) => {
     } catch {
       return jsonResponse({ error: "এই ঠিকানা থেকে আপলোড চালু করা যাচ্ছে না।" }, 400);
     }
-    const allowedHosts = new Set(["oitijjo-play.lovable.app", "id-preview--124e7b7f-9b74-4d77-a7c7-becb48098a19.lovable.app", "localhost"]);
-    if ((parsedOrigin.protocol !== "https:" && parsedOrigin.hostname !== "localhost") || !allowedHosts.has(parsedOrigin.hostname)) {
+    const allowedHost = parsedOrigin.hostname === "oitijjo-play.lovable.app" ||
+      parsedOrigin.hostname.endsWith(".lovable.app") ||
+      parsedOrigin.hostname.endsWith(".lovableproject.com") ||
+      (parsedOrigin.hostname === "localhost" && parsedOrigin.port === "8080");
+    if ((parsedOrigin.protocol !== "https:" && parsedOrigin.hostname !== "localhost") || !allowedHost) {
       return jsonResponse({ error: "এই সাইটের জন্য ব্রাউজার আপলোড চালু করা যাচ্ছে না।" }, 400);
     }
-
     try {
       const r2 = getS3Client();
       const currentXml = await getBucketCorsXml(r2, accountId, bucketName);
       const rules = getCorsRules(currentXml);
       const alreadyAllowsUploads = rules.some((rule) => rule.origins.includes(origin) && rule.methods.includes("PUT"));
       if (!alreadyAllowsUploads) {
-        const addedRule = `<CORSRule><AllowedOrigin>${escapeXml(origin)}</AllowedOrigin><AllowedMethod>PUT</AllowedMethod><AllowedMethod>GET</AllowedMethod><AllowedMethod>HEAD</AllowedMethod><AllowedHeader>content-type</AllowedHeader><ExposeHeader>ETag</ExposeHeader><MaxAgeSeconds>3600</MaxAgeSeconds></CORSRule>`;
-        const mergedXml = currentXml.replace(/<\/CORSConfiguration>/i, `${addedRule}</CORSConfiguration>`);
+        const mergedXml = encodeXmlCorsRules(rules, origin);
         const response = await r2.fetch(`${getR2ObjectUrl(accountId, bucketName)}?cors`, {
           method: "PUT",
           headers: { "Content-Type": "application/xml" },
@@ -247,70 +327,64 @@ Deno.serve(async (request) => {
         const resultText = await response.text();
         if (!response.ok) throw new Error(`R2 bucket CORS update failed [${response.status}]: ${resultText}`);
       }
-      return jsonResponse({ configured: true, rules: [...rules, ...(alreadyAllowsUploads ? [] : [{ origins: [origin], methods: ["PUT", "GET", "HEAD"] }])] });
+      return jsonResponse({ configured: true, alreadyConfigured: alreadyAllowsUploads });
     } catch (error) {
       console.error("Cloudflare R2 CORS update failed:", error instanceof Error ? error.message : "Unknown error");
       return jsonResponse({ error: "R2 bucket-এর ব্রাউজার আপলোড সেটিংস বদলানো যায়নি। R2 S3 key-এর CORS লেখার অনুমতি যাচাই করুন।" }, 502);
     }
   }
 
-  let body: { action?: unknown };
-  try {
-    body = await request.json() as { action?: unknown };
-  } catch {
-    return jsonResponse({ error: "অনুরোধের তথ্য পড়া যায়নি।" }, 400);
-  }
   if (body.action !== "overview") return jsonResponse({ error: "এই অনুরোধটি গ্রহণ করা যাচ্ছে না।" }, 400);
 
   try {
-    const metricsEnvelope = await readCloudflare(`${accountPath}/metrics`, { method: "GET" }, "Workers R2 Storage Read");
-    const bucketEnvelope = await readCloudflare(`${accountPath}/buckets/${encodeURIComponent(bucketName)}`, { method: "GET" }, "Workers R2 Storage Read");
-    const objectEnvelope = await readCloudflare(
-      `${accountPath}/buckets/${encodeURIComponent(bucketName)}/objects?per_page=${PAGE_SIZE}`,
-      { method: "GET" },
-      "Workers R2 Storage Read",
-    );
+    let r2: AwsClient;
+    try {
+      r2 = getS3Client();
+    } catch (error) {
+      return jsonResponse({ error: error instanceof Error ? error.message : "R2 S3 access key পাওয়া যাচ্ছে না।" }, 500);
+    }
 
-    const metrics = metricsEnvelope.result as {
-      standard?: { published?: { payloadSize?: number; objects?: number } };
-      infrequentAccess?: { published?: { payloadSize?: number; objects?: number } };
-    } | null;
-    const standard = metrics?.standard?.published;
-    const infrequentAccess = metrics?.infrequentAccess?.published;
-    const usedBytes = safeInteger(standard?.payloadSize) + safeInteger(infrequentAccess?.payloadSize);
-    const publishedObjects = safeInteger(standard?.objects) + safeInteger(infrequentAccess?.objects);
-    const bucket = bucketEnvelope.result as { name?: string; location?: string; creation_date?: string } | null;
-    const objectsResult = objectEnvelope.result;
-    const objects = Array.isArray(objectsResult) ? objectsResult : [];
-    const videoObjects = objects
-      .map((item) => item as { key?: string; size?: number; last_modified?: string; http_metadata?: { contentType?: string }; etag?: string })
-      .filter((item) => typeof item.key === "string")
-      .filter((item) => {
-        const extension = item.key?.split(".").pop()?.toLowerCase() ?? "";
-        return ALLOWED_VIDEO_EXTENSIONS.has(extension) || item.http_metadata?.contentType?.startsWith("video/");
-      })
-      .map((item) => ({
-        key: item.key ?? "",
-        size: safeInteger(item.size),
-        lastModified: item.last_modified ?? null,
-        contentType: item.http_metadata?.contentType ?? null,
-        etag: item.etag ?? null,
-      }));
+    const [metricsResult, videosResult, corsResult] = await Promise.allSettled([
+      getR2Metrics(accountId, bucketName),
+      listVideoObjects(r2, accountId, bucketName),
+      getBucketCorsXml(r2, accountId, bucketName),
+    ]);
+    const metrics = metricsResult.status === "fulfilled" ? metricsResult.value?.max ?? null : null;
+    const videoObjects = videosResult.status === "fulfilled" ? videosResult.value : [];
+    const currentOrigin = request.headers.get("Origin") ?? "";
+    const corsXml = corsResult.status === "fulfilled" ? corsResult.value : "";
+    const uploadAllowed = getCorsRules(corsXml).some((rule) => rule.origins.includes(currentOrigin) && rule.methods.includes("PUT"));
+    const metricsError = metricsResult.status === "rejected" ? metricsResult.reason : null;
+    const filesError = videosResult.status === "rejected" ? videosResult.reason : null;
+    const corsError = corsResult.status === "rejected" ? corsResult.reason : null;
 
     return jsonResponse({
-      accountUsageBytes: usedBytes,
-      accountObjectCount: publishedObjects,
-      bucket: {
-        name: bucket?.name ?? bucketName,
-        location: bucket?.location ?? null,
-        createdAt: bucket?.creation_date ?? null,
-      },
+      accountUsageBytes: metrics ? safeInteger(metrics.payloadSize) : null,
+      accountObjectCount: metrics ? safeInteger(metrics.objectCount) : null,
+      pendingMultipartUploads: metrics ? safeInteger(metrics.uploadCount) : null,
+      metricsDate: metricsResult.status === "fulfilled" ? metricsResult.value?.dimensions?.datetime ?? null : null,
+      bucket: { name: bucketName, location: null, createdAt: null },
       videos: videoObjects,
+      uploadAllowed,
       lastCheckedAt: new Date().toISOString(),
       note: "Cloudflare-এর R2 storage metrics সাম্প্রতিক আপলোডের পর আপডেট হতে কিছুটা সময় নিতে পারে।",
+      ...(metricsError instanceof ProviderError ? {
+        metricsError: {
+          status: metricsError.status,
+          details: metricsError.details,
+          requiredPermission: metricsError.permission,
+        },
+      } : metricsError ? { metricsError: { details: "R2 storage metrics এখন পড়া যায়নি।" } } : {}),
+      ...(filesError instanceof ProviderError ? {
+        filesError: {
+          status: filesError.status,
+          details: filesError.details,
+          requiredPermission: filesError.permission,
+        },
+      } : filesError ? { filesError: { details: "R2-তে রাখা ভিডিওর তালিকা পড়া যায়নি।" } } : {}),
+      ...(corsError ? { corsError: { details: "R2 bucket-এর আপলোড সেটিংস পড়া যায়নি।" } } : {}),
     });
   } catch (error) {
-    if (error instanceof ProviderError) return sendProviderError(error);
     console.error("Cloudflare R2 overview failed:", error instanceof Error ? error.message : "Unknown error");
     return jsonResponse({ error: "Cloudflare R2 থেকে তথ্য পাওয়া যায়নি।" }, 502);
   }
