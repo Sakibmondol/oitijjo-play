@@ -36,6 +36,13 @@
       "when": 1794913539116,
       "tag": "0004_add_r2_runtime_and_playback_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794913653188,
+      "tag": "0005_add_admin_r2_movie_inventory",
+      "breakpoints": true
     }
   ]
 }

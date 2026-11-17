@@ -801,6 +801,25 @@ export type Database = {
           storage_connection_id: string
         }[]
       }
+      r2_list_movies_admin: {
+        Args: { _connection_id?: string }
+        Returns: {
+          bucket_name: string
+          created_at: string
+          description: string
+          file_size: number
+          file_type: string
+          id: string
+          is_premium: boolean
+          object_key: string
+          poster_url: string
+          storage_connection_id: string
+          title: string
+          updated_at: string
+          upload_status: string
+          uploaded_at: string
+        }[]
+      }
       r2_save_connection: {
         Args: {
           _account_id: string
