@@ -81,6 +81,7 @@ export type Database = {
           id: string
           is_premium: boolean
           number: number
+          r2_movie_id: string | null
           season_id: string
           thumbnail: string
           title: string
@@ -92,6 +93,7 @@ export type Database = {
           id?: string
           is_premium?: boolean
           number: number
+          r2_movie_id?: string | null
           season_id: string
           thumbnail?: string
           title: string
@@ -103,12 +105,20 @@ export type Database = {
           id?: string
           is_premium?: boolean
           number?: number
+          r2_movie_id?: string | null
           season_id?: string
           thumbnail?: string
           title?: string
           video_url?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "episodes_r2_movie_id_fkey"
+            columns: ["r2_movie_id"]
+            isOneToOne: false
+            referencedRelation: "r2_movies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "episodes_season_id_fkey"
             columns: ["season_id"]
@@ -251,6 +261,242 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      r2_movies: {
+        Row: {
+          bucket_name: string
+          created_at: string
+          description: string
+          file_size: number
+          file_type: string
+          id: string
+          is_premium: boolean
+          object_key: string
+          poster_url: string
+          storage_connection_id: string
+          title: string
+          updated_at: string
+          upload_status: string
+          uploaded_at: string
+        }
+        Insert: {
+          bucket_name: string
+          created_at?: string
+          description?: string
+          file_size?: number
+          file_type?: string
+          id?: string
+          is_premium?: boolean
+          object_key: string
+          poster_url?: string
+          storage_connection_id: string
+          title: string
+          updated_at?: string
+          upload_status?: string
+          uploaded_at?: string
+        }
+        Update: {
+          bucket_name?: string
+          created_at?: string
+          description?: string
+          file_size?: number
+          file_type?: string
+          id?: string
+          is_premium?: boolean
+          object_key?: string
+          poster_url?: string
+          storage_connection_id?: string
+          title?: string
+          updated_at?: string
+          upload_status?: string
+          uploaded_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "r2_movies_storage_connection_id_fkey"
+            columns: ["storage_connection_id"]
+            isOneToOne: false
+            referencedRelation: "r2_storage_connections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      r2_storage_connections: {
+        Row: {
+          account_id: string
+          archived_at: string | null
+          bucket_name: string
+          connection_status: string
+          created_at: string
+          encrypted_credentials: string
+          endpoint_url: string
+          id: string
+          is_enabled: boolean
+          last_tested_at: string | null
+          object_count: number | null
+          priority: number
+          storage_name: string
+          updated_at: string
+          usage_bytes: number | null
+          usage_checked_at: string | null
+        }
+        Insert: {
+          account_id: string
+          archived_at?: string | null
+          bucket_name: string
+          connection_status?: string
+          created_at?: string
+          encrypted_credentials: string
+          endpoint_url: string
+          id?: string
+          is_enabled?: boolean
+          last_tested_at?: string | null
+          object_count?: number | null
+          priority?: number
+          storage_name: string
+          updated_at?: string
+          usage_bytes?: number | null
+          usage_checked_at?: string | null
+        }
+        Update: {
+          account_id?: string
+          archived_at?: string | null
+          bucket_name?: string
+          connection_status?: string
+          created_at?: string
+          encrypted_credentials?: string
+          endpoint_url?: string
+          id?: string
+          is_enabled?: boolean
+          last_tested_at?: string | null
+          object_count?: number | null
+          priority?: number
+          storage_name?: string
+          updated_at?: string
+          usage_bytes?: number | null
+          usage_checked_at?: string | null
+        }
+        Relationships: []
+      }
+      r2_upload_history: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          error_message: string | null
+          file_size: number
+          id: string
+          movie_id: string | null
+          started_at: string
+          status: string
+          storage_connection_id: string
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          error_message?: string | null
+          file_size?: number
+          id?: string
+          movie_id?: string | null
+          started_at?: string
+          status: string
+          storage_connection_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          error_message?: string | null
+          file_size?: number
+          id?: string
+          movie_id?: string | null
+          started_at?: string
+          status?: string
+          storage_connection_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "r2_upload_history_movie_id_fkey"
+            columns: ["movie_id"]
+            isOneToOne: false
+            referencedRelation: "r2_movies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "r2_upload_history_storage_connection_id_fkey"
+            columns: ["storage_connection_id"]
+            isOneToOne: false
+            referencedRelation: "r2_storage_connections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      r2_upload_sessions: {
+        Row: {
+          chunk_size: number
+          content_type: string
+          created_at: string
+          file_name: string
+          file_size: number
+          id: string
+          last_error: string | null
+          movie_id: string | null
+          multipart_upload_id: string | null
+          object_key: string
+          storage_connection_id: string
+          updated_at: string
+          upload_status: string
+          uploaded_parts: Json
+          user_id: string | null
+        }
+        Insert: {
+          chunk_size: number
+          content_type: string
+          created_at?: string
+          file_name: string
+          file_size: number
+          id?: string
+          last_error?: string | null
+          movie_id?: string | null
+          multipart_upload_id?: string | null
+          object_key: string
+          storage_connection_id: string
+          updated_at?: string
+          upload_status?: string
+          uploaded_parts?: Json
+          user_id?: string | null
+        }
+        Update: {
+          chunk_size?: number
+          content_type?: string
+          created_at?: string
+          file_name?: string
+          file_size?: number
+          id?: string
+          last_error?: string | null
+          movie_id?: string | null
+          multipart_upload_id?: string | null
+          object_key?: string
+          storage_connection_id?: string
+          updated_at?: string
+          upload_status?: string
+          uploaded_parts?: Json
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "r2_upload_sessions_movie_id_fkey"
+            columns: ["movie_id"]
+            isOneToOne: false
+            referencedRelation: "r2_movies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "r2_upload_sessions_storage_connection_id_fkey"
+            columns: ["storage_connection_id"]
+            isOneToOne: false
+            referencedRelation: "r2_storage_connections"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       seasons: {
         Row: {
