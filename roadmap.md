@@ -5,4 +5,5 @@
 - [x] Verify live Cloudflare R2 access: GraphQL analytics returns bucket usage metrics and the configured R2 S3 key can list objects. The separate REST bucket/account-metrics endpoints returned 403, so the page uses the working analytics and S3 paths.
 - [x] Verify the signed-in admin page, live metrics request, CORS confirmation dialog, video file selection, mobile layout, and upload gating.
 - [ ] Enable the configured bucket's site-specific upload permission and verify a real video upload; blocked until an admin signs in and confirms the change in the R2 page.
-- [ ] Review every R2 upload-permission path; do not change the live bucket until the user confirms the exact site scope and impact.
+- [x] Review R2 upload-permission paths: only the authenticated admin R2 page requests a temporary video-upload link and then sends the selected file directly to R2; a separate admin confirmation controls bucket CORS, and there is no silent background upload path.
+- [ ] Change the live bucket CORS only after the user confirms whether to enable the published site alone or both published and preview sites; current CORS settings could not be read, so preserving existing rules cannot yet be verified.
