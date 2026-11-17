@@ -8,7 +8,7 @@ export function getR2ReferenceRemainingBytes(usedBytes: number): number {
   return Math.max(0, R2_REFERENCE_STORAGE_BYTES - usedBytes);
 }
 
-export function getR2UploadValidationError(file: Pick<File, "name" | "size" | "type">): string | null {
+export function getR2UploadValidationError(file: { name: string; size: number; type: string }): string | null {
   const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
   if (!file.type.startsWith("video/") && !VIDEO_EXTENSIONS.has(extension)) {
     return "শুধু ভিডিও ফাইল আপলোড করা যাবে।";
