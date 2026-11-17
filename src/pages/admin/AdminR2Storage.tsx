@@ -33,7 +33,7 @@ type R2Video = {
 };
 
 type R2Overview = {
-  accountUsageBytes: number | null;
+  bucketUsageBytes: number | null;
   bucketObjectCount: number | null;
   pendingMultipartUploads: number | null;
   metricsDate: string | null;
@@ -214,7 +214,7 @@ const AdminR2Storage = () => {
     );
   }
 
-  const usedBytes = overview?.accountUsageBytes ?? null;
+  const usedBytes = overview?.bucketUsageBytes ?? null;
   const remainingBytes = usedBytes === null ? null : getR2ReferenceRemainingBytes(usedBytes);
   const usagePercent = usedBytes === null ? 0 : Math.min(100, (usedBytes / R2_REFERENCE_STORAGE_BYTES) * 100);
 

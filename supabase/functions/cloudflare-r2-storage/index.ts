@@ -11,13 +11,6 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-type CloudflareEnvelope = {
-  success?: boolean;
-  errors?: Array<{ message?: string; code?: number }>;
-  result?: unknown;
-  result_info?: { cursor?: string };
-};
-
 class ProviderError extends Error {
   status: number;
   details: string;
@@ -35,37 +28,6 @@ const jsonResponse = (body: Record<string, unknown>, status = 200) => new Respon
   status,
   headers: { ...corsHeaders, "Content-Type": "application/json" },
 });
-
-const providerHeaders = () => {
-  const lovableApiKey = Deno.env.get("LOVABLE_API_KEY");
-  const cloudflareApiKey = Deno.env.get("CLOUDFLARE_API_KEY");
-  if (!lovableApiKey || !cloudflareApiKey) throw new Error("Cloudflare সংযোগের তথ্য পাওয়া যাচ্ছে না।");
-  return {
-    Authorization: `Bearer ${lovableApiKey}`,
-    "X-Connection-Api-Key": cloudflareApiKey,
-    "Content-Type": "application/json",
-  };
-};
-
-const readCloudflare = async (path: string, options: RequestInit, permission: string) => {
-  const response = await fetch(`${GATEWAY_URL}${path}`, {
-    ...options,
-    headers: { ...providerHeaders(), ...options.headers },
-  });
-  const rawBody = await response.text();
-  let envelope: CloudflareEnvelope | null = null;
-  try {
-    envelope = JSON.parse(rawBody) as CloudflareEnvelope;
-  } catch {
-    envelope = null;
-  }
-
-  if (!response.ok || envelope?.success === false || !envelope) {
-    const providerMessage = envelope?.errors?.map((item) => item.message).filter(Boolean).join("; ") || rawBody || "Provider returned an empty response.";
-    throw new ProviderError(response.status, providerMessage, permission);
-  }
-  return envelope;
-};
 
 const safeInteger = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
 const encodedObjectKey = (key: string) => key.split("/").map((segment) => encodeURIComponent(segment)).join("/");
@@ -195,32 +157,10 @@ const listVideoObjects = async (r2: AwsClient, accountId: string, bucketName: st
     .filter((item): item is NonNullable<typeof item> => item !== null);
 };
 
-const encodeXmlCorsRules = (xml: string, newOrigin: string) => {
-  const rules = [...xml.matchAll(/<CORSRule>([\s\S]*?)<\/CORSRule>/gi)].map((match) => {
-    const rule = match[1] ?? "";
-    const valuesFor = (tag: string) => [...rule.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)<\\/${tag}>`, "gi"))]
-      .map((value) => value[1]?.trim() ?? "")
-      .filter(Boolean);
-    const origins = valuesFor("AllowedOrigin");
-    const methods = valuesFor("AllowedMethod");
-    const headers = valuesFor("AllowedHeader");
-    const exposeHeaders = valuesFor("ExposeHeader");
-    const maxAge = Number(valuesFor("MaxAgeSeconds")[0] ?? "0");
-    const optional = (values: string[], tag: string) => values.map((value) => `<${tag}>${value}</${tag}>`).join("");
-    return `<CORSRule>${optional(origins, "AllowedOrigin")}${optional(methods, "AllowedMethod")}${optional(headers, "AllowedHeader")}${optional(exposeHeaders, "ExposeHeader")}${maxAge > 0 ? `<MaxAgeSeconds>${maxAge}</MaxAgeSeconds>` : ""}</CORSRule>`;
-  }).join("");
+const appendXmlCorsRule = (xml: string, newOrigin: string) => {
   const addedRule = `<CORSRule><AllowedOrigin>${escapeXml(newOrigin)}</AllowedOrigin><AllowedMethod>PUT</AllowedMethod><AllowedMethod>GET</AllowedMethod><AllowedMethod>HEAD</AllowedMethod><AllowedHeader>*</AllowedHeader><ExposeHeader>ETag</ExposeHeader><MaxAgeSeconds>3600</MaxAgeSeconds></CORSRule>`;
-  return `<?xml version="1.0" encoding="UTF-8"?><CORSConfiguration>${rules}${addedRule}</CORSConfiguration>`;
+  return xml.replace(/<\/CORSConfiguration>\s*$/i, `${addedRule}</CORSConfiguration>`);
 };
-
-const sendProviderError = (error: ProviderError) => jsonResponse({
-  error: error.status === 403
-    ? "Cloudflare R2-এর জন্য API টোকেনে প্রয়োজনীয় অনুমতি নেই।"
-    : "Cloudflare R2 থেকে তথ্য পাওয়া যায়নি।",
-  status: error.status,
-  details: error.details,
-  requiredPermission: error.permission,
-}, error.status || 502);
 
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -255,7 +195,6 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: "R2 account ID বা bucket name-এর সেটিংস সঠিক নয়।" }, 500);
   }
 
-  const accountPath = `/accounts/${accountId}/r2`;
   let body: { action?: unknown; fileName?: unknown; contentType?: unknown; size?: unknown; key?: unknown; confirm?: unknown };
   try {
     body = await request.json() as { action?: unknown };
@@ -326,7 +265,7 @@ Deno.serve(async (request) => {
       const rules = getCorsRules(currentXml);
       const alreadyAllowsUploads = rules.some((rule) => rule.origins.includes(origin) && rule.methods.includes("PUT"));
       if (!alreadyAllowsUploads) {
-        const mergedXml = encodeXmlCorsRules(currentXml, origin);
+        const mergedXml = appendXmlCorsRule(currentXml, origin);
         const response = await r2.fetch(`${getR2ObjectUrl(accountId, bucketName)}?cors`, {
           method: "PUT",
           headers: { "Content-Type": "application/xml" },
@@ -367,8 +306,8 @@ Deno.serve(async (request) => {
     const corsError = corsResult.status === "rejected" ? corsResult.reason : null;
 
     return jsonResponse({
-      accountUsageBytes: metrics ? safeInteger(metrics.payloadSize) : null,
-      accountObjectCount: metrics ? safeInteger(metrics.objectCount) : null,
+      bucketUsageBytes: metrics ? safeInteger(metrics.payloadSize) : null,
+      bucketObjectCount: metrics ? safeInteger(metrics.objectCount) : null,
       pendingMultipartUploads: metrics ? safeInteger(metrics.uploadCount) : null,
       metricsDate: metricsResult.status === "fulfilled" ? metricsResult.value?.dimensions?.datetime ?? null : null,
       bucket: { name: bucketName, location: null, createdAt: null },
