@@ -1,5 +1,5 @@
 export const R2_REFERENCE_STORAGE_BYTES = 20_000_000_000;
-export const R2_MAX_SINGLE_UPLOAD_BYTES = 5 * 1024 ** 3;
+export const R2_MAX_SINGLE_UPLOAD_BYTES = 300 * 1024 ** 2;
 
 const VIDEO_EXTENSIONS = new Set(["mp4", "m4v", "mov", "webm", "mkv", "avi"]);
 
