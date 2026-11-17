@@ -21,7 +21,6 @@ import {
   formatR2Bytes,
   getR2ReferenceRemainingBytes,
   getR2UploadValidationError,
-  R2_MAX_SINGLE_UPLOAD_BYTES,
   R2_REFERENCE_STORAGE_BYTES,
 } from "@/lib/r2-storage";
 
@@ -300,7 +299,7 @@ const AdminR2Storage = () => {
             <div className="mb-3 flex items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-lg">আপলোড করা ভিডিও</h2>
-                <p className="text-xs text-muted-foreground">{overview?.videos.length ?? 0}টি সাম্প্রতিক ফাইল</p>
+                <p className="text-xs text-muted-foreground">{overview?.videos.length ?? 0}টি পর্যন্ত ফাইল</p>
               </div>
               {overview?.videos.length ? <FileVideo2 size={18} className="text-muted-foreground" /> : null}
             </div>
