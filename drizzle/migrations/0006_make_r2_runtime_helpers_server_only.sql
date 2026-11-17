@@ -1,0 +1,14 @@
+REVOKE ALL ON FUNCTION public.r2_save_connection(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, BOOLEAN, INTEGER) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.r2_save_connection(UUID, TEXT, TEXT, TEXT, TEXT, TEXT, BOOLEAN, INTEGER) TO service_role;
+REVOKE ALL ON FUNCTION public.r2_get_connection_runtime(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.r2_get_connection_runtime(UUID) TO service_role;
+REVOKE ALL ON FUNCTION public.r2_archive_connection(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.r2_archive_connection(UUID) TO service_role;
+REVOKE ALL ON FUNCTION public.r2_update_connection_status(UUID, TEXT, BIGINT, BIGINT, TIMESTAMPTZ) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.r2_update_connection_status(UUID, TEXT, BIGINT, BIGINT, TIMESTAMPTZ) TO service_role;
+REVOKE ALL ON FUNCTION public.r2_get_movie_runtime(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.r2_get_movie_runtime(UUID) TO service_role;
+REVOKE ALL ON FUNCTION public.r2_get_playback_target(UUID, UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.r2_get_playback_target(UUID, UUID) TO service_role;
+REVOKE ALL ON FUNCTION public.r2_list_movies_admin(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.r2_list_movies_admin(UUID) TO service_role;

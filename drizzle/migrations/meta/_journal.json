@@ -43,6 +43,13 @@
       "when": 1794913653188,
       "tag": "0005_add_admin_r2_movie_inventory",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794913720057,
+      "tag": "0006_make_r2_runtime_helpers_server_only",
+      "breakpoints": true
     }
   ]
 }
