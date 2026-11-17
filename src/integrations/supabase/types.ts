@@ -778,6 +778,29 @@ export type Database = {
           endpoint_url: string
         }[]
       }
+      r2_get_movie_runtime: {
+        Args: { _movie_id: string }
+        Returns: {
+          account_id: string
+          bucket_name: string
+          encrypted_credentials: string
+          endpoint_url: string
+          is_premium: boolean
+          object_key: string
+          storage_connection_id: string
+        }[]
+      }
+      r2_get_playback_target: {
+        Args: { _episode_id?: string; _movie_id: string }
+        Returns: {
+          account_id: string
+          bucket_name: string
+          encrypted_credentials: string
+          endpoint_url: string
+          object_key: string
+          storage_connection_id: string
+        }[]
+      }
       r2_save_connection: {
         Args: {
           _account_id: string
@@ -790,6 +813,16 @@ export type Database = {
           _storage_name: string
         }
         Returns: string
+      }
+      r2_update_connection_status: {
+        Args: {
+          _checked_at?: string
+          _id: string
+          _object_count?: number
+          _status: string
+          _usage_bytes?: number
+        }
+        Returns: boolean
       }
     }
     Enums: {

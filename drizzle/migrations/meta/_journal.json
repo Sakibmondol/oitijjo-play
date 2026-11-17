@@ -29,6 +29,13 @@
       "when": 1794913457235,
       "tag": "0003_secure_r2_connection_management",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794913539116,
+      "tag": "0004_add_r2_runtime_and_playback_checks",
+      "breakpoints": true
     }
   ]
 }
