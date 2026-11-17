@@ -13,6 +13,7 @@ export interface Episode {
   thumbnail: string;
   isPremium: boolean;
   videoUrl?: string;
+  r2MovieId?: string;
 }
 
 export interface Season {

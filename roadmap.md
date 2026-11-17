@@ -1,5 +1,10 @@
 # Roadmap
 
+- [ ] Complete approved multi-R2 manager: dynamic connection CRUD/health, storage-specific uploads, multipart sessions/history, and safely isolated media records.
+- [ ] Connect uploaded R2 movies to the standalone movie catalog and the existing episode picker without changing old external video links.
+- [ ] Validate the new authenticated storage and playback flows, run relevant tests, and inspect preview build/runtime signals.
+- [ ] Validate legacy single-R2 migration only if runtime credentials and provider access allow; do not move/delete existing objects automatically.
+
 - [x] Check the reported TypeScript error against current source; `src/lib/utils.ts` has six lines, so the cited line 8 error is not present here.
 - [x] Add the admin Cloudflare R2 movie-storage page, bucket usage display, video listing, and upload flow with the 20 GB display-only reference.
 - [x] Verify live Cloudflare R2 access: GraphQL analytics returns bucket usage metrics and the configured R2 S3 key can list objects. The separate REST bucket/account-metrics endpoints returned 403, so the page uses the working analytics and S3 paths.
