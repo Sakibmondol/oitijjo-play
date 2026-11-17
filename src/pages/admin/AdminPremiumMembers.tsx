@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, Film, Users, MessageSquare, Bell, DollarSign,
-  LogOut, Menu, X, Megaphone, PlayCircle, CreditCard, Crown, Clock, UserCheck, Package
+  LogOut, Menu, X, Megaphone, PlayCircle, CreditCard, Crown, Clock, UserCheck, Package, HardDrive
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { adminAuth as supabase } from "@/lib/admin-auth";
@@ -20,6 +20,7 @@ const sidebarItems = [
   { icon: PlayCircle, label: "Watch Ads", path: "/admin/watch-ads" },
   { icon: CreditCard, label: "পেমেন্ট", path: "/admin/payments" },
   { icon: Package, label: "প্যাকেজ সেটিংস", path: "/admin/packages" },
+  { icon: HardDrive, label: "R2 স্টোরেজ", path: "/admin/storage" },
 ];
 
 interface PremiumMember {

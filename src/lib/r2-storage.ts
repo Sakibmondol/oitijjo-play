@@ -1,5 +1,5 @@
 export const R2_REFERENCE_STORAGE_BYTES = 20_000_000_000;
-export const R2_MAX_SINGLE_UPLOAD_BYTES = 300 * 1024 ** 2;
+export const R2_MAX_SINGLE_UPLOAD_BYTES = 5 * 1024 ** 3;
 
 const VIDEO_EXTENSIONS = new Set(["mp4", "m4v", "mov", "webm", "mkv", "avi"]);
 
@@ -14,7 +14,7 @@ export function getR2UploadValidationError(file: Pick<File, "name" | "size" | "t
     return "শুধু ভিডিও ফাইল আপলোড করা যাবে।";
   }
   if (file.size <= 0) return "খালি ফাইল আপলোড করা যাবে না।";
-  if (file.size > R2_MAX_SINGLE_UPLOAD_BYTES) return "একটি ফাইল সর্বোচ্চ ৫ GiB হতে পারে।";
+  if (file.size > R2_MAX_SINGLE_UPLOAD_BYTES) return "একটি আপলোড সর্বোচ্চ ৫ GiB হতে পারে।";
   return null;
 }
 

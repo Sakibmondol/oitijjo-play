@@ -14,10 +14,10 @@ describe("R2 storage display and upload rules", () => {
     expect(getR2ReferenceRemainingBytes(21_000_000_000)).toBe(0);
   });
 
-  it("allows video uploads through the Cloudflare API 300 MB request boundary", () => {
-    expect(R2_MAX_SINGLE_UPLOAD_BYTES).toBe(300 * 1024 ** 2);
+  it("allows video uploads through the R2 single-part 5 GiB boundary", () => {
+    expect(R2_MAX_SINGLE_UPLOAD_BYTES).toBe(5 * 1024 ** 3);
     expect(getR2UploadValidationError({ name: "film.mp4", type: "video/mp4", size: R2_MAX_SINGLE_UPLOAD_BYTES })).toBeNull();
-    expect(getR2UploadValidationError({ name: "film.mp4", type: "video/mp4", size: R2_MAX_SINGLE_UPLOAD_BYTES + 1 })).toBe("Cloudflare-এর এই আপলোড পদ্ধতিতে একটি ফাইল সর্বোচ্চ 300 MB হতে পারে।");
+    expect(getR2UploadValidationError({ name: "film.mp4", type: "video/mp4", size: R2_MAX_SINGLE_UPLOAD_BYTES + 1 })).toBe("একটি আপলোড সর্বোচ্চ ৫ GiB হতে পারে।");
   });
 
   it("accepts video filename extensions even when browsers omit MIME types", () => {

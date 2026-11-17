@@ -375,7 +375,7 @@ const AdminR2Storage = () => {
                 </div>
               )}
 
-              <Button type="button" className="w-full" onClick={() => void handleUpload()} disabled={!selectedFile || uploading || !overview?.uploadAllowed || Boolean(overview.metricsError)}>
+              <Button type="button" className="w-full" onClick={() => void handleUpload()} disabled={!selectedFile || uploading || !overview?.uploadAllowed}>
                 {uploading ? <LoaderCircle className="animate-spin" /> : <Upload />}
                 {uploading ? "আপলোড হচ্ছে…" : "R2-তে আপলোড"}
               </Button>
