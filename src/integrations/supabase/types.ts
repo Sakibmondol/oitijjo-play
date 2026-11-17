@@ -762,6 +762,35 @@ export type Database = {
       increment_ad_view: { Args: { _id: string }; Returns: undefined }
       increment_watch_ad_click: { Args: { _id: string }; Returns: undefined }
       increment_watch_ad_view: { Args: { _id: string }; Returns: undefined }
+      r2_archive_connection: {
+        Args: { _id: string }
+        Returns: {
+          archived: boolean
+          movie_count: number
+        }[]
+      }
+      r2_get_connection_runtime: {
+        Args: { _id: string }
+        Returns: {
+          account_id: string
+          bucket_name: string
+          encrypted_credentials: string
+          endpoint_url: string
+        }[]
+      }
+      r2_save_connection: {
+        Args: {
+          _account_id: string
+          _bucket_name: string
+          _encrypted_credentials: string
+          _endpoint_url: string
+          _id: string
+          _is_enabled: boolean
+          _priority: number
+          _storage_name: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
