@@ -9,6 +9,7 @@
 - [x] Add the admin Cloudflare R2 movie-storage page, bucket usage display, video listing, and upload flow with the 20 GB display-only reference.
 - [x] Verify live Cloudflare R2 access: GraphQL analytics returns bucket usage metrics and the configured R2 S3 key can list objects. The separate REST bucket/account-metrics endpoints returned 403, so the page uses the working analytics and S3 paths.
 - [x] Verify the signed-in admin page, live metrics request, CORS confirmation dialog, video file selection, mobile layout, and upload gating.
-- [ ] Enable the configured bucket's site-specific upload permission and verify a real video upload; blocked until an admin signs in and confirms the change in the R2 page.
+- [ ] Enable the configured bucket's site-specific upload permission and verify a real video upload; blocked because the connected Cloudflare API key currently exposes no account and CORS access was denied.
 - [x] Review R2 upload-permission paths: only the authenticated admin R2 page requests a temporary video-upload link and then sends the selected file directly to R2; a separate admin confirmation controls bucket CORS, and there is no silent background upload path.
-- [ ] Change the live bucket CORS only after the user confirms whether to enable the published site alone or both published and preview sites; current CORS settings could not be read, so preserving existing rules cannot yet be verified.
+- [ ] Change the live bucket CORS only after the admin confirms the selected site in the R2 page; actual Cloudflare change remains blocked until the linked API key has access to the bucket account.
+- [x] Confirm CORS setup failure: S3-key CORS read returned 403. Switch the confirmation flow to Cloudflare's CORS API with an existing-rule-preserving update and explicit permission errors; keep actual bucket changes gated by the admin confirmation.

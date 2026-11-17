@@ -43,7 +43,7 @@ type R2Overview = {
   note: string;
   metricsError?: { status?: number; details?: string; requiredPermission?: string };
   filesError?: { status?: number; details?: string; requiredPermission?: string };
-  corsError?: { details?: string };
+  corsError?: { status?: number; details?: string; requiredPermission?: string };
 };
 
 type FunctionResult<T> = T & { error?: string; details?: string; status?: number; requiredPermission?: string };
@@ -345,9 +345,16 @@ const AdminR2Storage = () => {
               <div className="mb-4 border-l-2 border-primary bg-primary/5 p-3">
                 <p className="text-xs font-medium">R2 bucket-এ এই সাইটের আপলোড অনুমতি এখনো চালু নেই।</p>
                 <p className="mt-1 text-[11px] text-muted-foreground">
-                  কেবল এই সাইটের ঠিকানার জন্য PUT/GET/HEAD CORS নিয়ম যোগ হবে; অন্য কোনো বর্তমান নিয়ম রাখা হবে।
+                  কেবল এই সাইটের ঠিকানার জন্য PUT/GET/HEAD অনুমতি যোগ হবে; আগের নিয়মগুলো রাখা হবে।
                 </p>
-                {overview?.corsError && <p className="mt-1 text-[11px] text-destructive">{overview.corsError.details}</p>}
+                {overview?.corsError && (
+                  <p className="mt-1 break-words text-[11px] text-destructive">
+                    {overview.corsError.status === 403
+                      ? "Cloudflare API key-তে R2 bucket CORS Read/Edit অনুমতি নেই। Key-তে এই bucket-এর R2 permission যোগ করে সংযোগটি আবার যুক্ত করুন।"
+                      : overview.corsError.details}
+                    {overview.corsError.status && ` (${overview.corsError.status})`}
+                  </p>
+                )}
                 <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => setConfirmCorsOpen(true)}>
                   এই সাইটের আপলোড চালু করুন
                 </Button>
@@ -399,7 +406,7 @@ const AdminR2Storage = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>এই সাইটের ভিডিও আপলোড চালু করবেন?</AlertDialogTitle>
             <AlertDialogDescription>
-              নির্বাচিত R2 bucket-এর CORS নিয়মে শুধু এই সাইটের জন্য ভিডিও PUT, GET ও HEAD অনুমতি যোগ হবে। পুরোনো নিয়মগুলো অক্ষত থাকবে। এই সেটিং bucket-এর browser access-এ প্রভাব ফেলে; R2-র storage ও request usage-এ Cloudflare চার্জ প্রযোজ্য হতে পারে।
+              নির্বাচিত R2 bucket-এর নিয়মে শুধু এই সাইটের জন্য ভিডিও PUT, GET ও HEAD অনুমতি যোগ হবে। পুরোনো নিয়মগুলো অক্ষত থাকবে। এই সেটিং bucket-এর browser access-এ প্রভাব ফেলে; R2-র storage ও request usage-এ Cloudflare চার্জ প্রযোজ্য হতে পারে।
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

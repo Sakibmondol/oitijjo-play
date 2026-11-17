@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders as supabaseCorsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { AwsClient } from "npm:aws4fetch@1.0.20";
+import { allowsR2Upload, appendR2UploadOrigin, type R2CorsRule } from "../_shared/r2-cors.ts";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/cloudflare/client/v4";
 const MAX_UPLOAD_BYTES = 5 * 1024 ** 3;
@@ -31,7 +32,6 @@ const jsonResponse = (body: Record<string, unknown>, status = 200) => new Respon
 
 const safeInteger = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
 const encodedObjectKey = (key: string) => key.split("/").map((segment) => encodeURIComponent(segment)).join("/");
-const escapeXml = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
 
 const getS3Client = () => {
   const accessKeyId = Deno.env.get("CLOUDFLARE_R2_ACCESS_KEY_ID");
@@ -43,26 +43,6 @@ const getS3Client = () => {
 const getR2ObjectUrl = (accountId: string, bucket: string, key?: string) => {
   const baseUrl = `https://${accountId}.r2.cloudflarestorage.com/${encodeURIComponent(bucket)}`;
   return key ? `${baseUrl}/${encodedObjectKey(key)}` : baseUrl;
-};
-
-const getCorsRules = (xml: string) => {
-  const rules: Array<{ origins: string[]; methods: string[] }> = [];
-  for (const match of xml.matchAll(/<CORSRule>([\s\S]*?)<\/CORSRule>/gi)) {
-    const body = match[1] ?? "";
-    const valuesFor = (tag: string) => [...body.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)<\\/${tag}>`, "gi"))]
-      .map((value) => value[1]?.replaceAll("&amp;", "&").trim() ?? "")
-      .filter(Boolean);
-    rules.push({ origins: valuesFor("AllowedOrigin"), methods: valuesFor("AllowedMethod") });
-  }
-  return rules;
-};
-
-const getBucketCorsXml = async (r2: AwsClient, accountId: string, bucketName: string) => {
-  const response = await r2.fetch(`${getR2ObjectUrl(accountId, bucketName)}?cors`);
-  const xml = await response.text();
-  if (response.ok) return xml;
-  if (response.status === 404 && /NoSuchCORSConfiguration/i.test(xml)) return "<CORSConfiguration></CORSConfiguration>";
-  throw new Error(`R2 bucket CORS could not be read [${response.status}]: ${xml}`);
 };
 
 const getR2Metrics = async (accountId: string, bucketName: string) => {
@@ -120,6 +100,59 @@ const getR2Metrics = async (accountId: string, bucketName: string) => {
   return envelope.data?.viewer?.accounts?.[0]?.r2StorageAdaptiveGroups?.[0] ?? null;
 };
 
+const getCloudflareCorsRules = async (accountId: string, bucketName: string): Promise<R2CorsRule[]> => {
+  const lovableApiKey = Deno.env.get("LOVABLE_API_KEY");
+  const cloudflareApiKey = Deno.env.get("CLOUDFLARE_API_KEY");
+  if (!lovableApiKey || !cloudflareApiKey) throw new Error("Cloudflare সংযোগের তথ্য পাওয়া যাচ্ছে না।");
+
+  const response = await fetch(`${GATEWAY_URL}/accounts/${accountId}/r2/buckets/${encodeURIComponent(bucketName)}/cors`, {
+    headers: {
+      Authorization: `Bearer ${lovableApiKey}`,
+      "X-Connection-Api-Key": cloudflareApiKey,
+      "Content-Type": "application/json",
+    },
+  });
+  const rawBody = await response.text();
+  let envelope: { success?: boolean; errors?: Array<{ message?: string }>; result?: { rules?: R2CorsRule[] } } | null = null;
+  try {
+    envelope = JSON.parse(rawBody);
+  } catch {
+    envelope = null;
+  }
+  const errors = envelope?.errors?.map((error) => error.message).filter(Boolean).join("; ");
+  if (!response.ok || !envelope?.success || !envelope.result) {
+    throw new ProviderError(response.status || 502, errors || rawBody || "Cloudflare returned an empty CORS response.", "R2 bucket CORS Read/Edit");
+  }
+  return Array.isArray(envelope.result.rules) ? envelope.result.rules : [];
+};
+
+const updateCloudflareCorsRules = async (accountId: string, bucketName: string, rules: R2CorsRule[]) => {
+  const lovableApiKey = Deno.env.get("LOVABLE_API_KEY");
+  const cloudflareApiKey = Deno.env.get("CLOUDFLARE_API_KEY");
+  if (!lovableApiKey || !cloudflareApiKey) throw new Error("Cloudflare সংযোগের তথ্য পাওয়া যাচ্ছে না।");
+
+  const response = await fetch(`${GATEWAY_URL}/accounts/${accountId}/r2/buckets/${encodeURIComponent(bucketName)}/cors`, {
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${lovableApiKey}`,
+      "X-Connection-Api-Key": cloudflareApiKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ rules }),
+  });
+  const rawBody = await response.text();
+  let envelope: { success?: boolean; errors?: Array<{ message?: string }> } | null = null;
+  try {
+    envelope = JSON.parse(rawBody);
+  } catch {
+    envelope = null;
+  }
+  const errors = envelope?.errors?.map((error) => error.message).filter(Boolean).join("; ");
+  if (!response.ok || envelope?.success === false) {
+    throw new ProviderError(response.status || 502, errors || rawBody || "Cloudflare rejected the CORS update.", "R2 bucket CORS Edit");
+  }
+};
+
 const xmlValue = (xml: string, tag: string) => {
   const escapedTag = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const match = new RegExp(`<${escapedTag}>([\\s\\S]*?)<\\/${escapedTag}>`, "i").exec(xml);
@@ -155,11 +188,6 @@ const listVideoObjects = async (r2: AwsClient, accountId: string, bucketName: st
       };
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
-};
-
-const appendXmlCorsRule = (xml: string, newOrigin: string) => {
-  const addedRule = `<CORSRule><AllowedOrigin>${escapeXml(newOrigin)}</AllowedOrigin><AllowedMethod>PUT</AllowedMethod><AllowedMethod>GET</AllowedMethod><AllowedMethod>HEAD</AllowedMethod><AllowedHeader>*</AllowedHeader><ExposeHeader>ETag</ExposeHeader><MaxAgeSeconds>3600</MaxAgeSeconds></CORSRule>`;
-  return xml.replace(/<\/CORSConfiguration>\s*$/i, `${addedRule}</CORSConfiguration>`);
 };
 
 Deno.serve(async (request) => {
@@ -260,24 +288,23 @@ Deno.serve(async (request) => {
       return jsonResponse({ error: "এই সাইটের জন্য ব্রাউজার আপলোড চালু করা যাচ্ছে না।" }, 400);
     }
     try {
-      const r2 = getS3Client();
-      const currentXml = await getBucketCorsXml(r2, accountId, bucketName);
-      const rules = getCorsRules(currentXml);
-      const alreadyAllowsUploads = rules.some((rule) => rule.origins.includes(origin) && rule.methods.includes("PUT"));
+      const rules = await getCloudflareCorsRules(accountId, bucketName);
+      const alreadyAllowsUploads = allowsR2Upload(rules, origin);
       if (!alreadyAllowsUploads) {
-        const mergedXml = appendXmlCorsRule(currentXml, origin);
-        const response = await r2.fetch(`${getR2ObjectUrl(accountId, bucketName)}?cors`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/xml" },
-          body: mergedXml,
-        });
-        const resultText = await response.text();
-        if (!response.ok) throw new Error(`R2 bucket CORS update failed [${response.status}]: ${resultText}`);
+        await updateCloudflareCorsRules(accountId, bucketName, appendR2UploadOrigin(rules, origin));
       }
       return jsonResponse({ configured: true, alreadyConfigured: alreadyAllowsUploads });
     } catch (error) {
       console.error("Cloudflare R2 CORS update failed:", error instanceof Error ? error.message : "Unknown error");
-      return jsonResponse({ error: "R2 bucket-এর ব্রাউজার আপলোড সেটিংস বদলানো যায়নি। R2 S3 key-এর CORS লেখার অনুমতি যাচাই করুন।" }, 502);
+      if (error instanceof ProviderError) {
+        return jsonResponse({
+          error: "Cloudflare R2 upload permission could not be changed.",
+          status: error.status,
+          details: error.details,
+          requiredPermission: error.permission,
+        }, error.status);
+      }
+      return jsonResponse({ error: error instanceof Error ? error.message : "R2 bucket-এর আপলোড সেটিংস বদলানো যায়নি।" }, 502);
     }
   }
 
@@ -294,13 +321,13 @@ Deno.serve(async (request) => {
     const [metricsResult, videosResult, corsResult] = await Promise.allSettled([
       getR2Metrics(accountId, bucketName),
       listVideoObjects(r2, accountId, bucketName),
-      getBucketCorsXml(r2, accountId, bucketName),
+      getCloudflareCorsRules(accountId, bucketName),
     ]);
     const metrics = metricsResult.status === "fulfilled" ? metricsResult.value?.max ?? null : null;
     const videoObjects = videosResult.status === "fulfilled" ? videosResult.value : [];
     const currentOrigin = request.headers.get("Origin") ?? "";
-    const corsXml = corsResult.status === "fulfilled" ? corsResult.value : "";
-    const uploadAllowed = getCorsRules(corsXml).some((rule) => rule.origins.includes(currentOrigin) && rule.methods.includes("PUT"));
+    const corsRules = corsResult.status === "fulfilled" ? corsResult.value : [];
+    const uploadAllowed = allowsR2Upload(corsRules, currentOrigin);
     const metricsError = metricsResult.status === "rejected" ? metricsResult.reason : null;
     const filesError = videosResult.status === "rejected" ? videosResult.reason : null;
     const corsError = corsResult.status === "rejected" ? corsResult.reason : null;
@@ -329,7 +356,7 @@ Deno.serve(async (request) => {
           requiredPermission: filesError.permission,
         },
       } : filesError ? { filesError: { details: "R2-তে রাখা ভিডিওর তালিকা পড়া যায়নি।" } } : {}),
-      ...(corsError ? { corsError: { details: "R2 bucket-এর আপলোড সেটিংস পড়া যায়নি।" } } : {}),
+      ...(corsError instanceof ProviderError ? { corsError: { status: corsError.status, details: corsError.details, requiredPermission: corsError.permission } } : corsError ? { corsError: { details: "R2 bucket-এর আপলোড সেটিংস পড়া যায়নি।" } } : {}),
     });
   } catch (error) {
     console.error("Cloudflare R2 overview failed:", error instanceof Error ? error.message : "Unknown error");
