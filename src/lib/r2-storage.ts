@@ -10,7 +10,7 @@ export function getR2ReferenceRemainingBytes(usedBytes: number): number {
 
 export function getR2UploadValidationError(file: { name: string; size: number; type: string }): string | null {
   const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
-  if (!file.type.startsWith("video/") && !VIDEO_EXTENSIONS.has(extension)) {
+  if (!VIDEO_EXTENSIONS.has(extension)) {
     return "শুধু ভিডিও ফাইল আপলোড করা যাবে।";
   }
   if (file.size <= 0) return "খালি ফাইল আপলোড করা যাবে না।";

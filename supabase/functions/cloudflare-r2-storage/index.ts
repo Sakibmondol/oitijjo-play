@@ -268,7 +268,7 @@ Deno.serve(async (request) => {
     const contentType = typeof body.contentType === "string" ? body.contentType.split(";")[0]?.trim().toLowerCase() : "";
     const extension = fileName.split(".").pop()?.toLowerCase() ?? "";
     const size = safeInteger(body.size);
-    if (!fileName || fileName.length > 255 || (!contentType.startsWith("video/") && !ALLOWED_VIDEO_EXTENSIONS.has(extension))) {
+    if (!fileName || fileName.length > 255 || !ALLOWED_VIDEO_EXTENSIONS.has(extension)) {
       return jsonResponse({ error: "শুধু ভিডিও ফাইল আপলোড করা যাবে।" }, 400);
     }
     if (size <= 0) return jsonResponse({ error: "খালি ভিডিও আপলোড করা যাবে না।" }, 400);

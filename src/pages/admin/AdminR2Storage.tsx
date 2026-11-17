@@ -185,11 +185,18 @@ const AdminR2Storage = () => {
   };
 
   const handleOpenVideo = async (video: R2Video) => {
+    const newTab = window.open("about:blank", "_blank");
+    if (newTab) {
+      newTab.opener = null;
+      newTab.document.title = "ভিডিও লিংক তৈরি হচ্ছে…";
+    }
     setOpeningKey(video.key);
     try {
       const { downloadUrl } = await invokeR2<{ downloadUrl: string }>({ action: "download", key: video.key });
-      window.open(downloadUrl, "_blank", "noopener,noreferrer");
+      if (newTab) newTab.location.replace(downloadUrl);
+      else window.location.assign(downloadUrl);
     } catch (error) {
+      newTab?.close();
       toast.error(error instanceof Error ? error.message : "ভিডিও লিংক তৈরি হয়নি।");
     } finally {
       setOpeningKey(null);
@@ -232,7 +239,7 @@ const AdminR2Storage = () => {
 
         <section className="grid gap-3 sm:grid-cols-3" aria-label="R2 storage overview">
           <div className="glass rounded-md p-4">
-            <p className="text-xs text-muted-foreground">অ্যাকাউন্টে ব্যবহার</p>
+            <p className="text-xs text-muted-foreground">এই bucket-এ ব্যবহার</p>
             <p className="mt-2 font-display text-2xl">{usedBytes === null ? "—" : formatR2Bytes(usedBytes)}</p>
             {overview?.metricsDate && <p className="mt-1 text-[11px] text-muted-foreground">শেষ মাপ: {new Date(overview.metricsDate).toLocaleString("bn-BD")}</p>}
           </div>
@@ -244,7 +251,7 @@ const AdminR2Storage = () => {
           <div className="glass rounded-md p-4">
             <p className="text-xs text-muted-foreground">মোট R2 অবজেক্ট</p>
             <p className="mt-2 font-display text-2xl">{overview?.accountObjectCount === null || overview?.accountObjectCount === undefined ? "—" : overview.accountObjectCount.toLocaleString("bn-BD")}</p>
-            <p className="mt-1 text-[11px] text-muted-foreground">অ্যাকাউন্টের সব bucket মিলিয়ে</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">এই bucket-এর মোট ফাইল</p>
           </div>
         </section>
 
@@ -380,7 +387,7 @@ const AdminR2Storage = () => {
                 {uploading ? "আপলোড হচ্ছে…" : "R2-তে আপলোড"}
               </Button>
               <p className="text-[11px] text-muted-foreground">
-                সর্বোচ্চ ফাইল ৫ GiB। ২০ GB সূচক পূর্ণ হলেও আপলোড বন্ধ হবে না। Cloudflare-এর স্টোরেজ ও অনুরোধের খরচ প্রযোজ্য হতে পারে।
+                একবারে সর্বোচ্চ ৫ GiB। ২০ GB সূচক পূর্ণ হলেও আপলোড বন্ধ হবে না। Cloudflare-এর স্টোরেজ ও অনুরোধের খরচ প্রযোজ্য হতে পারে।
               </p>
             </div>
           </div>
