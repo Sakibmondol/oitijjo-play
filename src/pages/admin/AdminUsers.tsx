@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Film, Users, MessageSquare, Bell, DollarSign,
   LogOut, Menu, X, Megaphone, PlayCircle, CreditCard, Crown, Search, Crown as CrownIcon,
-  Edit, Key, Save, Eye, EyeOff, Settings, Package
+  Edit, Key, Save, Eye, EyeOff, Settings, Package, HardDrive
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
@@ -22,6 +22,7 @@ const sidebarItems = [
   { icon: PlayCircle, label: "Watch Ads", path: "/admin/watch-ads" },
   { icon: CreditCard, label: "পেমেন্ট", path: "/admin/payments" },
   { icon: Package, label: "প্যাকেজ সেটিংস", path: "/admin/packages" },
+  { icon: HardDrive, label: "R2 স্টোরেজ", path: "/admin/storage" },
   { icon: Settings, label: "সেটিংস", path: "/admin/settings" },
 ];
 

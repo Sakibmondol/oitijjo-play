@@ -30,6 +30,7 @@ import AdminPaymentSettings from "./pages/admin/AdminPaymentSettings.tsx";
 import AdminPackages from "./pages/admin/AdminPackages.tsx";
 import AdminPremiumMembers from "./pages/admin/AdminPremiumMembers.tsx";
 import AdminSettings from "./pages/admin/AdminSettings.tsx";
+import AdminR2Storage from "./pages/admin/AdminR2Storage.tsx";
 import WatchAdInterstitial from "./pages/WatchAdInterstitial.tsx";
 
 const queryClient = new QueryClient();
@@ -67,6 +68,7 @@ const App = () => (
               <Route path="/admin/premium-members" element={<AdminPremiumMembers />} />
               <Route path="/admin/packages" element={<AdminPackages />} />
               <Route path="/admin/settings" element={<AdminSettings />} />
+              <Route path="/admin/storage" element={<AdminR2Storage />} />
               <Route path="/watch" element={<WatchAdInterstitial />} />
               <Route path="/watch" element={<WatchAdInterstitial />} />
               <Route path="*" element={<NotFound />} />
