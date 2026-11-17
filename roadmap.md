@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Sweep all video upload surfaces and enforce the selected-site bucket permission check on legacy and multipart upload-link issuance; keep file-link fields and playback distinct from file uploads.
+- [x] Surface Cloudflare HTTP status and permission details in the CORS confirmation dialog and keep it open on failure.
+
 - [ ] Complete approved multi-R2 manager: dynamic connection CRUD/health, storage-specific uploads, multipart sessions/history, and safely isolated media records.
 - [ ] Connect uploaded R2 movies to the standalone movie catalog and the existing episode picker without changing old external video links.
 - [ ] Validate the new authenticated storage and playback flows, run relevant tests, and inspect preview build/runtime signals.

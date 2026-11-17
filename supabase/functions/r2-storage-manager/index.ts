@@ -124,21 +124,18 @@ async function requireAdmin(request: Request) {
 
 async function getConnection(client: ReturnType<typeof createClient>, id: string, includeDisabled = false): Promise<R2Context> {
   const { data, error } = await client.from("r2_storage_connections")
-    .select("id,storage_name,account_id,bucket_name,endpoint_url,is_enabled,priority,connection_status,last_tested_at,usage_bytes,object_count,usage_checked_at,created_at,updated_at,archived_at,encrypted_credentials")
+    .select("id,storage_name,account_id,bucket_name,endpoint_url,is_enabled,priority,connection_status,last_tested_at,usage_bytes,object_count,usage_checked_at,created_at,updated_at,archived_at")
     .eq("id", id).is("archived_at", null).maybeSingle();
   if (error || !data) throw new HttpError("Storage connection পাওয়া যায়নি।", 404);
-  const raw = data as unknown as Connection & { encrypted_credentials: string };
-  if (!includeDisabled && !raw.is_enabled) throw new HttpError("এই storage বন্ধ আছে।", 409);
-  const { encrypted_credentials, ...connection } = raw;
-  return { ...connection, credentials: await decryptCredentials(encrypted_credentials) };
+  const connection = data as Connection;
+  if (!includeDisabled && !connection.is_enabled) throw new HttpError("এই storage বন্ধ আছে।", 409);
+  const { data: runtime, error: runtimeError } = await client.rpc("r2_get_connection_runtime", { _id: id });
+  if (runtimeError || !runtime?.length) throw new HttpError("Storage credentials পাওয়া যায়নি।", 404);
+  return { ...connection, credentials: await decryptCredentials(runtime[0].encrypted_credentials) };
 }
 
 async function getRuntimeContext(client: ReturnType<typeof createClient>, connectionId: string): Promise<R2Context> {
-  const { data, error } = await client.rpc("r2_get_connection_runtime", { _id: connectionId });
-  if (error || !data?.length) throw new HttpError("Storage credentials পাওয়া যায়নি।", 404);
-  const item = data[0] as { encrypted_credentials: string; account_id: string; bucket_name: string; endpoint_url: string };
-  const connection = await getConnection(client, connectionId, true);
-  return { ...connection, credentials: await decryptCredentials(item.encrypted_credentials) };
+  return getConnection(client, connectionId, true);
 }
 
 async function updateStatus(client: ReturnType<typeof createClient>, connection: R2Context, status: "healthy" | "unhealthy", usageBytes?: number, objectCount?: number) {
@@ -171,6 +168,23 @@ async function listObjects(connection: R2Context, prefix = "videos/", maxKeys = 
   }).filter((item) => item.key);
   const nextToken = xmlValue(xml, "NextContinuationToken");
   return { files: contents, nextToken: nextToken || null, isTruncated: /<IsTruncated>true<\/IsTruncated>/i.test(xml) };
+}
+
+async function assertBucketAllowsBrowserUpload(connection: R2Context, origin: string) {
+  if (!origin) throw new HttpError("Browser upload-এর site origin পাওয়া যায়নি।", 403);
+  const response = await clientFor(connection).fetch(`${objectUrl(connection)}?cors`);
+  const body = await response.text();
+  if (!response.ok) {
+    throw new HttpError(`এই bucket-এর upload permission যাচাই করা যায়নি [${response.status}]: ${body}`, response.status);
+  }
+  const rules = [...body.matchAll(/<CORSRule>([\s\S]*?)<\/CORSRule>/gi)].map((match) => {
+    const rule = match[1] ?? "";
+    const valuesFor = (tag: string) => [...rule.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)<\\/${tag}>`, "gi"))]
+      .map((entry) => entry[1]?.replaceAll("&amp;", "&").trim() ?? "");
+    return { origins: valuesFor("AllowedOrigin"), methods: valuesFor("AllowedMethod") };
+  });
+  const allowed = rules.some((rule) => rule.origins.includes(origin) && rule.methods.includes("PUT"));
+  if (!allowed) throw new HttpError("এই সাইটের জন্য bucket-এ browser upload permission চালু নেই।", 403);
 }
 
 async function startMultipart(client: ReturnType<typeof createClient>, userId: string, connection: R2Context, body: Record<string, unknown>) {
@@ -322,6 +336,7 @@ Deno.serve(async (request) => {
 
     if (action === "upload-start") {
       const connection = await getConnection(client, text(body.connectionId, "Storage ID", 64));
+      await assertBucketAllowsBrowserUpload(connection, request.headers.get("Origin") ?? "");
       const result = await startMultipart(client, userId, connection, body);
       return json(result);
     }
@@ -331,6 +346,7 @@ Deno.serve(async (request) => {
       const { data: session, error } = await client.from("r2_upload_sessions").select("*").eq("id", sessionId).maybeSingle();
       if (error || !session) throw new HttpError("Upload session not found.", 404);
       const connection = await getConnection(client, session.storage_connection_id);
+      await assertBucketAllowsBrowserUpload(connection, request.headers.get("Origin") ?? "");
       const partSize = Number(session.chunk_size);
       const totalParts = Math.ceil(Number(session.file_size) / partSize);
       const knownParts = session.uploaded_parts as Part[];

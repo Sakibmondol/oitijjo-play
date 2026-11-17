@@ -19,4 +19,12 @@ describe("R2 upload CORS policy updates", () => {
     ];
     expect(appendR2UploadOrigin(existing, "https://oitijjo-play.lovable.app")).toBe(existing);
   });
+
+  it("does not permit uploads when the site has no PUT rule", () => {
+    const rules: R2CorsRule[] = [
+      { allowed: { origins: ["https://oitijjo-play.lovable.app"], methods: ["GET", "HEAD"] } },
+    ];
+    expect(allowsR2Upload(rules, "https://oitijjo-play.lovable.app")).toBe(false);
+    expect(allowsR2Upload(rules, "https://unapproved.example")).toBe(false);
+  });
 });

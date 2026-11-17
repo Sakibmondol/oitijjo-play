@@ -3,6 +3,7 @@ import {
   formatR2Bytes,
   getR2ReferenceRemainingBytes,
   getR2UploadValidationError,
+  formatR2FunctionError,
   R2_MAX_SINGLE_UPLOAD_BYTES,
   R2_REFERENCE_STORAGE_BYTES,
 } from "./r2-storage";
@@ -28,5 +29,10 @@ describe("R2 storage display and upload rules", () => {
   it("formats sizes without showing negative space", () => {
     expect(formatR2Bytes(1024 ** 2)).toBe("1.00 MB");
     expect(formatR2Bytes(-100)).toBe("0 B");
+  });
+
+  it("keeps the provider status visible when upload permissions are denied", () => {
+    expect(formatR2FunctionError({ error: "Cloudflare R2 upload permission could not be changed.", status: 403, requiredPermission: "R2 bucket CORS Read/Edit", details: "Authentication error" }))
+      .toBe("Cloudflare R2 upload permission could not be changed. — (403) — R2 bucket CORS Read/Edit — Authentication error");
   });
 });

@@ -120,9 +120,10 @@ const getCloudflareCorsRules = async (accountId: string, bucketName: string): Pr
     envelope = null;
   }
   const errors = envelope?.errors?.map((error) => error.message).filter(Boolean).join("; ");
-  if (!response.ok || !envelope?.success || !envelope.result) {
+  if (!response.ok || !envelope?.success) {
     throw new ProviderError(response.status || 502, errors || rawBody || "Cloudflare returned an empty CORS response.", "R2 bucket CORS Read/Edit");
   }
+  if (!envelope.result) throw new ProviderError(502, rawBody || "Cloudflare returned an empty CORS response.", "R2 bucket CORS Read/Edit");
   return Array.isArray(envelope.result.rules) ? envelope.result.rules : [];
 };
 
@@ -148,7 +149,7 @@ const updateCloudflareCorsRules = async (accountId: string, bucketName: string, 
     envelope = null;
   }
   const errors = envelope?.errors?.map((error) => error.message).filter(Boolean).join("; ");
-  if (!response.ok || envelope?.success === false) {
+  if (!response.ok || !envelope?.success) {
     throw new ProviderError(response.status || 502, errors || rawBody || "Cloudflare rejected the CORS update.", "R2 bucket CORS Edit");
   }
 };
@@ -240,6 +241,24 @@ Deno.serve(async (request) => {
     }
     if (size <= 0) return jsonResponse({ error: "খালি ভিডিও আপলোড করা যাবে না।" }, 400);
     if (size > MAX_UPLOAD_BYTES) return jsonResponse({ error: "একটি ভিডিও ফাইল সর্বোচ্চ 5 GiB হতে পারে।" }, 413);
+    const origin = request.headers.get("Origin") ?? "";
+    try {
+      const rules = await getCloudflareCorsRules(accountId, bucketName);
+      if (!allowsR2Upload(rules, origin)) {
+        return jsonResponse({ error: "এই সাইটের R2 bucket upload permission চালু নেই। আগে অনুমতি চালু করুন।" }, 403);
+      }
+    } catch (error) {
+      console.error("Cloudflare R2 upload permission check failed:", error instanceof Error ? error.message : "Unknown error");
+      if (error instanceof ProviderError) {
+        return jsonResponse({
+          error: "Cloudflare R2 upload permission could not be verified.",
+          status: error.status,
+          details: error.details,
+          requiredPermission: error.permission,
+        }, error.status);
+      }
+      return jsonResponse({ error: "R2 bucket upload permission যাচাই করা যায়নি।" }, 502);
+    }
     const safeExtension = /^[a-z0-9]{1,8}$/.test(extension) ? extension : "mp4";
     const safeBaseName = fileName.replace(/\.[^.]*$/, "").normalize("NFKD").replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "video";
     const objectKey = `videos/${Date.now()}-${crypto.randomUUID()}-${safeBaseName}.${safeExtension}`;
@@ -300,8 +319,8 @@ Deno.serve(async (request) => {
         return jsonResponse({
           error: "Cloudflare R2 upload permission could not be changed.",
           status: error.status,
-          details: error.details,
           requiredPermission: error.permission,
+          details: error.details,
         }, error.status);
       }
       return jsonResponse({ error: error instanceof Error ? error.message : "R2 bucket-এর আপলোড সেটিংস বদলানো যায়নি।" }, 502);

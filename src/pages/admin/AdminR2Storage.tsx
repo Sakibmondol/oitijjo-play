@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { R2AdminSidebar } from "@/components/admin/R2AdminSidebar";
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -19,6 +18,7 @@ import { useAdminAuth } from "@/hooks/useAdminAuth";
 import { adminAuth } from "@/lib/admin-auth";
 import {
   formatR2Bytes,
+  formatR2FunctionError,
   getR2ReferenceRemainingBytes,
   getR2UploadValidationError,
   R2_REFERENCE_STORAGE_BYTES,
@@ -43,7 +43,7 @@ type R2Overview = {
   note: string;
   metricsError?: { status?: number; details?: string; requiredPermission?: string };
   filesError?: { status?: number; details?: string; requiredPermission?: string };
-  corsError?: { status?: number; details?: string; requiredPermission?: string };
+  corsError?: { status?: number; details?: string; requiredPermission?: string; message?: string };
 };
 
 type FunctionResult<T> = T & { error?: string; details?: string; status?: number; requiredPermission?: string };
@@ -68,7 +68,7 @@ async function invokeR2<T>(body: Record<string, unknown>): Promise<T> {
       } catch {
         parsed = null;
       }
-      const message = parsed ? [parsed.error, parsed.requiredPermission, parsed.details].filter(Boolean).join(" — ") : "";
+      const message = parsed ? formatR2FunctionError(parsed) : "";
       if (message) throw new Error(message);
     }
     throw new Error(error.message || "R2 অনুরোধটি সম্পন্ন হয়নি।");
@@ -77,7 +77,7 @@ async function invokeR2<T>(body: Record<string, unknown>): Promise<T> {
   const result = data as FunctionResult<T> | null;
   if (!result) throw new Error("R2 থেকে কোনো তথ্য পাওয়া যায়নি।");
   if (result.error) {
-    const message = [result.error, result.requiredPermission, result.details].filter(Boolean).join(" — ");
+    const message = formatR2FunctionError(result);
     throw new Error(message);
   }
   return result;
@@ -111,6 +111,7 @@ const AdminR2Storage = () => {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [confirmCorsOpen, setConfirmCorsOpen] = useState(false);
   const [configuringCors, setConfiguringCors] = useState(false);
+  const [corsPermissionError, setCorsPermissionError] = useState<string | null>(null);
   const [openingKey, setOpeningKey] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -172,13 +173,19 @@ const AdminR2Storage = () => {
 
   const handleConfigureCors = async () => {
     setConfiguringCors(true);
+    setCorsPermissionError(null);
     try {
       await invokeR2<{ configured: boolean }>({ action: "configure-cors", confirm: true });
       toast.success("এই সাইটের জন্য R2 ভিডিও আপলোড চালু হয়েছে।");
       setConfirmCorsOpen(false);
       await fetchOverview(true);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "R2 upload সেটিংস পরিবর্তন করা যায়নি।");
+      const message = error instanceof Error ? error.message : "R2 upload সেটিংস পরিবর্তন করা যায়নি।";
+      const permissionMessage = message.includes("403")
+        ? `${message} Cloudflare API token-এ এই account-এর Workers R2 Storage Read ও Edit permission এবং সঠিক bucket access দিন, তারপর সংযোগটি আপডেট করুন।`
+        : message;
+      setCorsPermissionError(permissionMessage);
+      toast.error(permissionMessage);
     } finally {
       setConfiguringCors(false);
     }
@@ -350,7 +357,7 @@ const AdminR2Storage = () => {
                 {overview?.corsError && (
                   <p className="mt-1 break-words text-[11px] text-destructive">
                     {overview.corsError.status === 403
-                      ? "Cloudflare API key-তে R2 bucket CORS Read/Edit অনুমতি নেই। Key-তে এই bucket-এর R2 permission যোগ করে সংযোগটি আবার যুক্ত করুন।"
+                      ? "Cloudflare API token-এ এই account-এর Workers R2 Storage Read ও Edit permission এবং সঠিক bucket access দিন, তারপর সংযোগটি আবার যুক্ত করুন।"
                       : overview.corsError.details}
                     {overview.corsError.status && ` (${overview.corsError.status})`}
                   </p>
@@ -409,14 +416,13 @@ const AdminR2Storage = () => {
               নির্বাচিত R2 bucket-এর নিয়মে শুধু এই সাইটের জন্য ভিডিও PUT, GET ও HEAD অনুমতি যোগ হবে। পুরোনো নিয়মগুলো অক্ষত থাকবে। এই সেটিং bucket-এর browser access-এ প্রভাব ফেলে; R2-র storage ও request usage-এ Cloudflare চার্জ প্রযোজ্য হতে পারে।
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {corsPermissionError && <p role="alert" className="break-words text-sm text-destructive">{corsPermissionError}</p>}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={configuringCors}>এখন নয়</AlertDialogCancel>
-            <AlertDialogAction asChild>
-              <Button type="button" onClick={(event) => { event.preventDefault(); void handleConfigureCors(); }} disabled={configuringCors}>
-                {configuringCors && <LoaderCircle className="animate-spin" />}
-                {configuringCors ? "চালু হচ্ছে…" : "CORS নিয়ম যোগ করুন"}
-              </Button>
-            </AlertDialogAction>
+            <AlertDialogCancel disabled={configuringCors} onClick={() => setCorsPermissionError(null)}>এখন নয়</AlertDialogCancel>
+            <Button type="button" onClick={() => void handleConfigureCors()} disabled={configuringCors}>
+              {configuringCors && <LoaderCircle className="animate-spin" />}
+              {configuringCors ? "চালু হচ্ছে…" : "CORS নিয়ম যোগ করুন"}
+            </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

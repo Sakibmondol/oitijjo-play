@@ -18,6 +18,15 @@ export function getR2UploadValidationError(file: { name: string; size: number; t
   return null;
 }
 
+export function formatR2FunctionError(error: { error?: string; status?: number; details?: string; requiredPermission?: string }): string {
+  return [
+    error.error,
+    error.status ? `(${error.status})` : undefined,
+    error.requiredPermission,
+    error.details,
+  ].filter(Boolean).join(" — ");
+}
+
 export function formatR2Bytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
   const units = ["B", "KB", "MB", "GB", "TB"];
