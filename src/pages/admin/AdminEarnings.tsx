@@ -84,10 +84,12 @@ const AdminEarnings = () => {
 
   return (
     <main className="earnings-report min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-40 glass flex flex-wrap items-center gap-3 border-b border-border px-4 py-4 lg:px-8">
-        <Link to="/admin/dashboard" aria-label="অ্যাডমিন ড্যাশবোর্ডে ফিরুন" className="earnings-back-link text-muted-foreground hover:text-foreground"><ArrowLeft size={20} /></Link>
-        <div className="min-w-0 flex-1"><h1 className="font-display text-2xl">আর্নিংস রিপোর্ট</h1><p className="text-xs text-muted-foreground">শুধু অ্যাপ্রুভড পেমেন্টকে আয় হিসেবে গণনা করা হয়েছে</p></div>
-        <div className="earnings-export-actions flex items-center gap-2">
+      <header className="sticky top-0 z-40 glass border-b border-border px-4 py-4 lg:px-8">
+        <div className="flex items-start gap-3">
+          <Link to="/admin/dashboard" aria-label="অ্যাডমিন ড্যাশবোর্ডে ফিরুন" className="earnings-back-link mt-1 shrink-0 text-muted-foreground hover:text-foreground"><ArrowLeft size={20} /></Link>
+          <div className="min-w-0 flex-1"><h1 className="font-display text-2xl">আর্নিংস রিপোর্ট</h1><p className="mt-1 text-xs leading-relaxed text-muted-foreground">শুধু অ্যাপ্রুভড পেমেন্টকে আয় হিসেবে গণনা করা হয়েছে</p></div>
+        </div>
+        <div className="earnings-export-actions mt-3 flex flex-wrap gap-2 pl-8 sm:justify-end">
           <Button type="button" variant="outline" size="sm" onClick={() => void loadReport()} disabled={loading}><RefreshCw size={15} /> রিফ্রেশ</Button>
           <Button type="button" variant="outline" size="sm" onClick={exportCsv} disabled={Boolean(error)}><Download size={15} /> CSV</Button>
           <Button type="button" variant="outline" size="sm" onClick={() => window.print()} disabled={Boolean(error)}><FileText size={15} /> PDF</Button>
