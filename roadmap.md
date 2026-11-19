@@ -10,6 +10,9 @@
 - [x] Validate server-authorized customer playback, admin storage flows, relevant tests, and preview build/runtime signals.
 - [x] Import the legacy single-R2 settings into the new manager and verify its existing bucket files remain visible without moving or deleting objects.
 - [x] Add a secure admin action to import the existing single-R2 settings into the new storage list without moving or changing bucket files.
+- [x] Add an admin action to catalog existing bucket video files without moving or changing the source objects.
+- [x] Add a form for admins to choose catalog titles and VIP status for existing bucket videos, with server-side object verification before catalog entry.
+- [ ] Add selected legacy videos after the admin chooses each title and VIP status, then verify the saved entries appear in the customer movie list and episode picker.
 
 - [x] Check the reported TypeScript error against current source; `src/lib/utils.ts` has six lines, so the cited line 8 error is not present here.
 - [x] Add the admin Cloudflare R2 movie-storage page, bucket usage display, video listing, and upload flow with the 20 GB display-only reference.

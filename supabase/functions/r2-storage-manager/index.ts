@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders as supabaseCorsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { AwsClient } from "npm:aws4fetch@1.0.20";
 import { allowsR2Upload, appendR2UploadOrigin, type R2CorsRule } from "../_shared/r2-cors.ts";
+import { getExistingVideoContentType, validateExistingMovieInput } from "./r2-catalog.ts";
 
 const ENCRYPTION_KEY_NAME = "R2_CREDENTIALS_ENCRYPTION_KEY";
 const CLOUDFLARE_API_BASE = "https://connector-gateway.lovable.dev/cloudflare/client/v4";
@@ -611,6 +612,51 @@ Deno.serve(async (request) => {
       const prefix = typeof body.prefix === "string" ? body.prefix.slice(0, 1024) : "videos/";
       const maxKeys = typeof body.maxKeys === "number" ? safeInteger(body.maxKeys, "Maximum keys", 1) : 100;
       return json(await listObjects(connection, prefix, maxKeys));
+    }
+
+    if (action === "catalog-import-existing-file") {
+      const connection = await getConnection(client, text(body.connectionId, "Storage ID", 64), false, serverClient);
+      const input = {
+        key: body.key,
+        title: body.title,
+        description: body.description,
+        posterUrl: body.posterUrl,
+        isPremium: body.isPremium,
+      };
+      const validationError = validateExistingMovieInput(input);
+      if (validationError) throw new HttpError(validationError, 400);
+      const key = input.key as string;
+      const { data: existing, error: existingError } = await serverClient.from("r2_movies")
+        .select("id,title").eq("storage_connection_id", connection.id).eq("object_key", key).maybeSingle();
+      if (existingError) throw new HttpError("আগের movie record যাচাই করা যায়নি।", 500);
+      if (existing) throw new HttpError(`এই ফাইলটি আগে থেকেই “${existing.title}” নামে catalog-এ আছে।`, 409);
+
+      const headResponse = await clientFor(connection).fetch(objectUrl(connection, key), { method: "HEAD" });
+      if (headResponse.status === 404) throw new HttpError("এই ভিডিও ফাইলটি নির্বাচিত bucket-এ পাওয়া যায়নি।", 404);
+      if (!headResponse.ok) {
+        const detail = await headResponse.text().catch(() => "");
+        throw new HttpError(`ভিডিও ফাইল যাচাই করা যায়নি [${headResponse.status}]: ${detail.slice(0, 300)}`, headResponse.status);
+      }
+      const fileSize = Number(headResponse.headers.get("Content-Length"));
+      if (!Number.isSafeInteger(fileSize) || fileSize <= 0) throw new HttpError("ভিডিওর ফাইল আকার যাচাই করা যায়নি।", 422);
+      const fileType = getExistingVideoContentType(key, headResponse.headers.get("Content-Type"));
+      const { data: movie, error: insertError } = await serverClient.from("r2_movies").insert({
+        title: (input.title as string).trim(),
+        description: input.description as string,
+        poster_url: (input.posterUrl as string).trim(),
+        storage_connection_id: connection.id,
+        bucket_name: connection.bucket_name,
+        object_key: key,
+        file_size: fileSize,
+        file_type: fileType,
+        upload_status: "uploaded",
+        is_premium: input.isPremium as boolean,
+      }).select("id,title").single();
+      if (insertError || !movie) {
+        if (insertError?.code === "23505") throw new HttpError("এই ফাইলটি ইতিমধ্যে catalog-এ যোগ হয়েছে।", 409);
+        throw new HttpError(insertError?.message || "ভিডিওটি catalog-এ যোগ করা যায়নি।", 500);
+      }
+      return json({ movie, imported: true });
     }
 
     if (action === "test-connection") {

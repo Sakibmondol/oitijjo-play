@@ -41,6 +41,7 @@ type Movie = {
   is_premium: boolean; uploaded_at: string;
 };
 type PartUrl = { partNumber: number; start: number; end: number; url: string };
+type BucketFile = { key: string; size: number; lastModified: string | null };
 type ApiResult = {
   connections?: Connection[]; connection?: Connection; sessions?: UploadSession[];
   legacyStorageAvailable?: boolean; imported?: boolean;
@@ -49,7 +50,7 @@ type ApiResult = {
   partUrls?: PartUrl[]; uploadedParts?: Part[]; sessionId?: string; key?: string;
   id?: string;
   chunkSize?: number; uploadAllowed?: boolean; filesError?: { status?: number; details?: string };
-  completed?: boolean; archived?: boolean; movieCount?: number; files?: Array<{ key: string; size: number; lastModified: string | null }>;
+  completed?: boolean; archived?: boolean; movieCount?: number; files?: BucketFile[];
   isTruncated?: boolean; metricsError?: { status?: number; details?: string }; corsError?: { status?: number; details?: string };
   error?: string; details?: string; status?: number; requiredPermission?: string;
 };
@@ -117,6 +118,11 @@ const AdminR2Storage = () => {
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState(emptyDraft);
   const [connectionDialog, setConnectionDialog] = useState(false);
+  const [catalogFile, setCatalogFile] = useState<BucketFile | null>(null);
+  const [catalogTitle, setCatalogTitle] = useState("");
+  const [catalogDescription, setCatalogDescription] = useState("");
+  const [catalogPosterUrl, setCatalogPosterUrl] = useState("");
+  const [catalogPremium, setCatalogPremium] = useState(false);
   const [corsDialog, setCorsDialog] = useState(false);
   const [archiveConnection, setArchiveConnection] = useState<Connection | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -203,6 +209,35 @@ const AdminR2Storage = () => {
       await loadAll(result.id);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "আগের R2 স্টোরেজ আনা যায়নি।");
+    } finally { setBusy(false); }
+  };
+
+  const openCatalogImport = (file: BucketFile) => {
+    setCatalogFile(file);
+    setCatalogTitle(file.key.split("/").pop()?.replace(/\.[^.]*$/, "") ?? "");
+    setCatalogDescription("");
+    setCatalogPosterUrl("");
+    setCatalogPremium(false);
+  };
+
+  const addExistingFileToCatalog = async () => {
+    if (!activeId || !catalogFile) return;
+    setBusy(true);
+    try {
+      const result = await invokeManager({
+        action: "catalog-import-existing-file",
+        connectionId: activeId,
+        key: catalogFile.key,
+        title: catalogTitle,
+        description: catalogDescription,
+        posterUrl: catalogPosterUrl,
+        isPremium: catalogPremium,
+      });
+      setCatalogFile(null);
+      toast.success("ভিডিওটি মুভি catalog-এ যোগ হয়েছে; bucket-এর ফাইল আগের জায়গাতেই আছে।");
+      await loadAll(activeId);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "ভিডিওটি catalog-এ যোগ করা যায়নি।");
     } finally { setBusy(false); }
   };
 
@@ -440,7 +475,10 @@ const AdminR2Storage = () => {
                     {overview.filesError && <p role="alert" className="border-l-2 border-destructive p-3 text-xs text-destructive">{overview.filesError.details ?? "R2 object list পাওয়া যায়নি। S3 key-তে List/Get permission পরীক্ষা করুন।"}</p>}
                     {overview.isTruncated && <p className="text-[10px] text-muted-foreground">এই bucket-এ আরও ফাইল আছে; এখানে সাম্প্রতিক ১,০০০টির হিসাব দেখা যাচ্ছে।</p>}
                     {connectionMovies.length ? <div className="divide-y divide-border border-y border-border">{connectionMovies.map((movie) => <div key={movie.id} className="flex items-center justify-between gap-3 py-3"><div className="flex min-w-0 items-center gap-3">{movie.poster_url ? <img src={movie.poster_url} alt="" className="h-12 w-9 shrink-0 object-cover" /> : <span className="grid h-12 w-9 shrink-0 place-items-center bg-secondary text-muted-foreground"><FileVideo2 size={17} /></span>}<div className="min-w-0"><p className="truncate text-sm font-medium">{movie.title}{movie.is_premium ? " · VIP" : ""}</p><p className="text-[10px] text-muted-foreground">{formatR2Bytes(movie.file_size)} · {new Date(movie.uploaded_at).toLocaleDateString("bn-BD")}</p></div></div><Badge variant="outline">মুভি</Badge></div>)}</div> : <div className="grid min-h-32 place-items-center border-y border-border text-center text-sm text-muted-foreground">এখনো এই storage-তে ক্যাটালগ ভিডিও নেই।</div>}
-                    {overview.files?.length ? <details className="border-b border-border py-3"><summary className="cursor-pointer text-xs text-muted-foreground">R2 bucket-এর সাম্প্রতিক file list</summary><div className="mt-2 divide-y divide-border">{overview.files.map((file) => <div key={file.key} className="flex min-w-0 items-center justify-between gap-3 py-2"><span className="truncate text-xs" title={file.key}>{file.key.split("/").pop()}</span><span className="shrink-0 text-[10px] text-muted-foreground">{formatR2Bytes(file.size)}</span></div>)}</div></details> : null}
+                    {overview.files?.length ? <details className="border-b border-border py-3"><summary className="cursor-pointer text-xs text-muted-foreground">R2 bucket-এর সাম্প্রতিক file list</summary><div className="mt-2 divide-y divide-border">{overview.files.map((file) => {
+                      const catalogMovie = connectionMovies.find((movie) => movie.object_key === file.key);
+                      return <div key={file.key} className="flex min-w-0 items-center justify-between gap-3 py-2"><span className="min-w-0 truncate text-xs" title={file.key}>{file.key.split("/").pop()} {catalogMovie ? <span className="text-muted-foreground">· {catalogMovie.title}</span> : null}</span><span className="flex shrink-0 items-center gap-2"><span className="text-[10px] text-muted-foreground">{formatR2Bytes(file.size)}</span>{catalogMovie ? <Badge variant="secondary">Catalog-এ আছে</Badge> : <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-[10px]" onClick={() => openCatalogImport(file)}>মুভি হিসেবে যোগ</Button>}</span></div>;
+                    })}</div></details> : null}
                   </div>
 
                   <div className="min-w-0 space-y-4">
@@ -502,6 +540,20 @@ const AdminR2Storage = () => {
             <label className="flex items-center justify-between gap-3 text-xs">সংযোগ চালু রাখুন<Switch checked={draft.isEnabled} onCheckedChange={(checked) => setDraft({ ...draft, isEnabled: checked })} /></label>
           </div>
           <DialogFooter><Button type="button" variant="outline" onClick={() => setConnectionDialog(false)} disabled={busy}>বাতিল</Button><Button type="button" onClick={() => void saveConnection()} disabled={busy || !draft.storageName.trim() || !draft.accountId.trim() || !draft.bucketName.trim() || !draft.endpointUrl.trim() || (Boolean(draft.accessKeyId.trim()) !== Boolean(draft.secretAccessKey.trim())) || (!draft.id && (!draft.accessKeyId.trim() || !draft.secretAccessKey.trim()))}>{busy && <LoaderCircle className="animate-spin" />} সংযোগ সংরক্ষণ</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(catalogFile)} onOpenChange={(open) => { if (!open && !busy) setCatalogFile(null); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader><DialogTitle>আগের ভিডিও মুভি তালিকায় যোগ করুন</DialogTitle><DialogDescription>ভিডিও ফাইলটি একই R2 bucket-এ থাকবে; শুধু মুভির তথ্য যোগ হবে।</DialogDescription></DialogHeader>
+          <div className="space-y-3">
+            <p className="break-all border-y border-border py-2 text-xs text-muted-foreground">{catalogFile?.key}</p>
+            <div className="space-y-1"><label htmlFor="catalog-title" className="text-xs">মুভির নাম</label><Input id="catalog-title" value={catalogTitle} onChange={(event) => setCatalogTitle(event.target.value)} maxLength={255} /></div>
+            <div className="space-y-1"><label htmlFor="catalog-description" className="text-xs">বর্ণনা</label><Textarea id="catalog-description" value={catalogDescription} onChange={(event) => setCatalogDescription(event.target.value)} maxLength={5000} rows={3} /></div>
+            <div className="space-y-1"><label htmlFor="catalog-poster" className="text-xs">Poster URL</label><Input id="catalog-poster" type="url" value={catalogPosterUrl} onChange={(event) => setCatalogPosterUrl(event.target.value)} maxLength={2048} placeholder="https://…" /></div>
+            <label className="flex items-center justify-between gap-3 text-xs"><span>VIP ভিডিও</span><Switch checked={catalogPremium} onCheckedChange={setCatalogPremium} /></label>
+          </div>
+          <DialogFooter><Button type="button" variant="outline" onClick={() => setCatalogFile(null)} disabled={busy}>বাতিল</Button><Button type="button" onClick={() => void addExistingFileToCatalog()} disabled={busy || !catalogTitle.trim()}>{busy && <LoaderCircle className="animate-spin" />} মুভি তালিকায় যোগ করুন</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
