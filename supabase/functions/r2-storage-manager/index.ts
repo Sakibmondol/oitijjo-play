@@ -1,8 +1,10 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders as supabaseCorsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { AwsClient } from "npm:aws4fetch@1.0.20";
+import { allowsR2Upload, appendR2UploadOrigin, type R2CorsRule } from "../_shared/r2-cors.ts";
 
 const ENCRYPTION_KEY_NAME = "R2_CREDENTIALS_ENCRYPTION_KEY";
+const CLOUDFLARE_API_BASE = "https://connector-gateway.lovable.dev/cloudflare/client/v4";
 const MAX_SINGLE_UPLOAD = 5 * 1024 ** 3;
 const DEFAULT_PART_SIZE = 64 * 1024 ** 2;
 const MIN_PART_SIZE = 5 * 1024 ** 2;
@@ -38,6 +40,19 @@ type MovieRow = {
   storage_connection_id: string; bucket_name: string; object_key: string;
   file_size: number; file_type: string; upload_status: string; is_premium: boolean;
   uploaded_at: string; created_at: string; updated_at: string;
+};
+type HistoryRow = {
+  id: string; session_id: string | null; storage_connection_id: string; movie_id: string | null;
+  status: string; error_message: string | null; file_size: number; started_at: string;
+  completed_at: string | null; created_at: string;
+};
+
+const TRANSITIONS: Record<string, Set<string>> = {
+  uploading: new Set(["uploading", "paused", "failed", "completed", "cancelled"]),
+  paused: new Set(["uploading", "failed", "cancelled"]),
+  failed: new Set(["uploading", "failed", "cancelled"]),
+  completed: new Set(),
+  cancelled: new Set(),
 };
 
 class HttpError extends Error {
@@ -110,7 +125,8 @@ async function requireAdmin(request: Request) {
   if (!accessToken) throw new HttpError("অ্যাডমিন হিসেবে প্রবেশ করুন।", 401);
   const url = Deno.env.get("SUPABASE_URL");
   const anon = Deno.env.get("SUPABASE_ANON_KEY");
-  if (!url || !anon) throw new HttpError("অ্যাডমিন যাচাই করা যাচ্ছে না।", 500);
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !anon || !serviceRoleKey) throw new HttpError("অ্যাডমিন যাচাই করা যাচ্ছে না।", 500);
   const client = createClient(url, anon, {
     global: { headers: { Authorization: `Bearer ${accessToken}` } },
     auth: { persistSession: false, autoRefreshToken: false },
@@ -119,27 +135,28 @@ async function requireAdmin(request: Request) {
   if (error || !user) throw new HttpError("আপনার সেশনটি মেয়াদোত্তীর্ণ। আবার প্রবেশ করুন।", 401);
   const { data: role, error: roleError } = await client.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").maybeSingle();
   if (roleError || !role) throw new HttpError("শুধু অ্যাডমিন এই সুবিধা ব্যবহার করতে পারবেন।", 403);
-  return { client, user };
+  const serverClient = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  return { client, serverClient, user };
 }
 
-async function getConnection(client: ReturnType<typeof createClient>, id: string, includeDisabled = false): Promise<R2Context> {
+async function getConnection(client: ReturnType<typeof createClient>, id: string, includeDisabled = false, serverClient = client): Promise<R2Context> {
   const { data, error } = await client.from("r2_storage_connections")
     .select("id,storage_name,account_id,bucket_name,endpoint_url,is_enabled,priority,connection_status,last_tested_at,usage_bytes,object_count,usage_checked_at,created_at,updated_at,archived_at")
     .eq("id", id).is("archived_at", null).maybeSingle();
   if (error || !data) throw new HttpError("Storage connection পাওয়া যায়নি।", 404);
   const connection = data as Connection;
   if (!includeDisabled && !connection.is_enabled) throw new HttpError("এই storage বন্ধ আছে।", 409);
-  const { data: runtime, error: runtimeError } = await client.rpc("r2_get_connection_runtime", { _id: id });
+  const { data: runtime, error: runtimeError } = await serverClient.rpc("r2_get_connection_runtime_server", { _id: id });
   if (runtimeError || !runtime?.length) throw new HttpError("Storage credentials পাওয়া যায়নি।", 404);
   return { ...connection, credentials: await decryptCredentials(runtime[0].encrypted_credentials) };
 }
 
-async function getRuntimeContext(client: ReturnType<typeof createClient>, connectionId: string): Promise<R2Context> {
-  return getConnection(client, connectionId, true);
+async function getRuntimeContext(client: ReturnType<typeof createClient>, connectionId: string, serverClient = client): Promise<R2Context> {
+  return getConnection(client, connectionId, true, serverClient);
 }
 
-async function updateStatus(client: ReturnType<typeof createClient>, connection: R2Context, status: "healthy" | "unhealthy", usageBytes?: number, objectCount?: number) {
-  const { error } = await client.rpc("r2_update_connection_status", {
+async function updateStatus(serverClient: ReturnType<typeof createClient>, connection: R2Context, status: "healthy" | "unhealthy", usageBytes?: number, objectCount?: number) {
+  const { error } = await serverClient.rpc("r2_update_connection_status_server", {
     _id: connection.id,
     _status: status,
     _usage_bytes: usageBytes ?? null,
@@ -147,6 +164,75 @@ async function updateStatus(client: ReturnType<typeof createClient>, connection:
     _checked_at: new Date().toISOString(),
   });
   if (error) console.error("R2 connection status could not be updated:", error.message);
+}
+
+async function updateHistoryForSession(
+  client: ReturnType<typeof createClient>,
+  sessionId: string,
+  update: { status: string; error_message?: string | null; completed_at?: string | null; movie_id?: string | null },
+) {
+  const { error } = await client.from("r2_upload_history").update(update).eq("session_id", sessionId);
+  if (error) throw new HttpError(`Upload history could not be updated: ${error.message}`, 500);
+}
+
+async function updateSessionStatus(
+  serverClient: ReturnType<typeof createClient>,
+  sessionId: string,
+  update: Record<string, unknown>,
+  allowedCurrentStatuses: string[],
+) {
+  const { data: session, error: loadError } = await serverClient.from("r2_upload_sessions")
+    .select("id,storage_connection_id,upload_status")
+    .eq("id", sessionId).maybeSingle();
+  if (loadError || !session) throw new HttpError("Upload session not found.", 404);
+  if (!allowedCurrentStatuses.includes(session.upload_status)) throw new HttpError("Upload session is already closed or no longer writable.", 409);
+  const { data, error } = await serverClient.from("r2_upload_sessions")
+    .update({ ...update, updated_at: new Date().toISOString() })
+    .eq("id", sessionId)
+    .eq("storage_connection_id", session.storage_connection_id)
+    .eq("upload_status", session.upload_status)
+    .select("id")
+    .maybeSingle();
+  if (error || !data) throw new HttpError(error?.message || "Upload session changed; refresh before retrying.", 409);
+  return session;
+}
+
+function startConnectionTest(client: ReturnType<typeof createClient>, serverClient: ReturnType<typeof createClient>, id: string) {
+  return getRuntimeContext(client, id, serverClient).then(async (connection) => {
+    const [listResult, metricsResult] = await Promise.allSettled([
+      listObjects(connection, "videos/", 1000),
+      getCloudflareR2Metrics(connection),
+    ]);
+    if (listResult.status === "rejected") throw listResult.reason;
+    const listed = listResult.value;
+    const metrics = metricsResult.status === "fulfilled" ? metricsResult.value : null;
+    const exactListedBytes = !listed.isTruncated ? listed.files.reduce((total, file) => total + file.size, 0) : undefined;
+    const exactListedCount = !listed.isTruncated ? listed.files.length : undefined;
+    const usage = metrics?.payloadSize ?? exactListedBytes;
+    const count = metrics?.objectCount ?? exactListedCount;
+    await updateStatus(serverClient, connection, "healthy", usage, count);
+    return {
+      healthy: true,
+      storageId: id,
+      bucketUsageBytes: usage ?? null,
+      objectCount: count ?? null,
+      metricsDate: metrics?.datetime ?? null,
+      metricsError: metricsResult.status === "rejected" ? { details: metricsResult.reason instanceof Error ? metricsResult.reason.message : "Cloudflare metrics were unavailable." } : undefined,
+      checkedAt: new Date().toISOString(),
+    };
+  }).catch(async (error) => {
+    const safeError = error instanceof Error ? error.message.slice(0, 1000) : "Connection test failed";
+    const { data: statusRow } = await client.from("r2_storage_connections").select("id,storage_name,account_id,bucket_name,endpoint_url,is_enabled,priority,connection_status,last_tested_at,usage_bytes,object_count,usage_checked_at,created_at,updated_at,archived_at").eq("id", id).is("archived_at", null).maybeSingle();
+    if (statusRow) {
+      const { data: runtime } = await serverClient.rpc("r2_get_connection_runtime_server", { _id: id });
+      const raw = runtime?.[0];
+      if (raw) {
+        const connection = { ...statusRow, credentials: await decryptCredentials(raw.encrypted_credentials) } as R2Context;
+        await updateStatus(serverClient, connection, "unhealthy");
+      }
+    }
+    throw new HttpError(`Storage connection test failed: ${safeError}`, error instanceof HttpError ? error.status : 502);
+  });
 }
 
 async function listObjects(connection: R2Context, prefix = "videos/", maxKeys = 50) {
@@ -172,19 +258,103 @@ async function listObjects(connection: R2Context, prefix = "videos/", maxKeys = 
 
 async function assertBucketAllowsBrowserUpload(connection: R2Context, origin: string) {
   if (!origin) throw new HttpError("Browser upload-এর site origin পাওয়া যায়নি।", 403);
-  const response = await clientFor(connection).fetch(`${objectUrl(connection)}?cors`);
-  const body = await response.text();
-  if (!response.ok) {
-    throw new HttpError(`এই bucket-এর upload permission যাচাই করা যায়নি [${response.status}]: ${body}`, response.status);
-  }
-  const rules = [...body.matchAll(/<CORSRule>([\s\S]*?)<\/CORSRule>/gi)].map((match) => {
-    const rule = match[1] ?? "";
-    const valuesFor = (tag: string) => [...rule.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)<\\/${tag}>`, "gi"))]
-      .map((entry) => entry[1]?.replaceAll("&amp;", "&").trim() ?? "");
-    return { origins: valuesFor("AllowedOrigin"), methods: valuesFor("AllowedMethod") };
+  const rules = await getCloudflareCorsRules(connection);
+  if (allowsR2Upload(rules, origin)) return;
+  throw new HttpError("এই সাইটের জন্য নির্বাচিত R2 bucket-এ browser upload permission চালু নেই।", 403);
+}
+
+type R2Metrics = { payloadSize: number; objectCount: number; datetime: string | null };
+
+async function getCloudflareR2Metrics(connection: R2Context): Promise<R2Metrics | null> {
+  const lovableApiKey = Deno.env.get("LOVABLE_API_KEY");
+  const cloudflareApiKey = Deno.env.get("CLOUDFLARE_API_KEY");
+  if (!lovableApiKey || !cloudflareApiKey) throw new HttpError("Cloudflare R2 মেট্রিক্স পড়ার সংযোগ পাওয়া যায়নি।", 502);
+  const query = `query R2StorageOverview($accountTag: String!, $since: Time!, $until: Time!, $bucketName: String!) {
+    viewer { accounts(filter: { accountTag: $accountTag }) {
+      r2StorageAdaptiveGroups(limit: 1, filter: { datetime_geq: $since, datetime_leq: $until, bucketName: $bucketName }, orderBy: [datetime_DESC]) {
+        max { payloadSize objectCount }
+        dimensions { datetime }
+      }
+    } }
+  }`;
+  const now = new Date();
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const response = await fetch(`${CLOUDFLARE_API_BASE}/graphql`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${lovableApiKey}`,
+      "X-Connection-Api-Key": cloudflareApiKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      query,
+      variables: {
+        accountTag: connection.account_id,
+        since: thirtyDaysAgo.toISOString(),
+        until: now.toISOString(),
+        bucketName: connection.bucket_name,
+      },
+    }),
   });
-  const allowed = rules.some((rule) => rule.origins.includes(origin) && rule.methods.includes("PUT"));
-  if (!allowed) throw new HttpError("এই সাইটের জন্য bucket-এ browser upload permission চালু নেই।", 403);
+  const raw = await response.text();
+  let envelope: {
+    errors?: Array<{ message?: string }>;
+    data?: { viewer?: { accounts?: Array<{ r2StorageAdaptiveGroups?: Array<{ max?: { payloadSize?: number; objectCount?: number }; dimensions?: { datetime?: string } }> }> } };
+  } | null = null;
+  try { envelope = JSON.parse(raw); } catch { envelope = null; }
+  const errorMessage = envelope?.errors?.map((error) => error.message).filter(Boolean).join("; ");
+  if (!response.ok || errorMessage || !envelope) {
+    throw new HttpError(`Cloudflare R2 metrics failed [${response.status || 502}]: ${errorMessage || raw || "No metrics returned."} (required permission: Analytics Read)`, response.status || 502);
+  }
+  const row = envelope.data?.viewer?.accounts?.[0]?.r2StorageAdaptiveGroups?.[0];
+  if (!row?.max) return null;
+  return {
+    payloadSize: safeInteger(row.max.payloadSize),
+    objectCount: safeInteger(row.max.objectCount),
+    datetime: row.dimensions?.datetime ?? null,
+  };
+}
+
+async function cloudflareCorsRequest(connection: R2Context, method: "GET" | "PUT", rules?: R2CorsRule[]) {
+  const lovableApiKey = Deno.env.get("LOVABLE_API_KEY");
+  const cloudflareApiKey = Deno.env.get("CLOUDFLARE_API_KEY");
+  if (!lovableApiKey || !cloudflareApiKey) throw new HttpError("Cloudflare R2 bucket permission যাচাই করা যাচ্ছে না।", 502);
+  const response = await fetch(`${CLOUDFLARE_API_BASE}/accounts/${encodeURIComponent(connection.account_id)}/r2/buckets/${encodeURIComponent(connection.bucket_name)}/cors`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${lovableApiKey}`,
+      "X-Connection-Api-Key": cloudflareApiKey,
+      "Content-Type": "application/json",
+    },
+    ...(method === "PUT" ? { body: JSON.stringify({ rules }) } : {}),
+  });
+  const raw = await response.text();
+  let envelope: { success?: boolean; errors?: Array<{ message?: string }>; result?: { rules?: R2CorsRule[] } } | null = null;
+  try { envelope = JSON.parse(raw); } catch { envelope = null; }
+  const providerError = envelope?.errors?.map((error) => error.message).filter(Boolean).join("; ");
+  if (!response.ok || !envelope?.success) {
+    const status = response.status || 502;
+    throw new HttpError(`Cloudflare R2 bucket CORS request failed [${status}]: ${providerError || raw || "No provider details returned."} (required permission: Workers R2 Storage ${method === "GET" ? "Read" : "Edit"})`, status);
+  }
+  if (method === "GET") return Array.isArray(envelope.result?.rules) ? envelope.result.rules : [];
+  return [];
+}
+
+async function getCloudflareCorsRules(connection: R2Context): Promise<R2CorsRule[]> {
+  return cloudflareCorsRequest(connection, "GET");
+}
+
+function validateAllowedOrigin(origin: string) {
+  let parsed: URL;
+  try { parsed = new URL(origin); } catch { throw new HttpError("Browser upload-এর site origin বৈধ নয়।", 400); }
+  const hostnameAllowed = parsed.hostname === "oitijjo-play.lovable.app"
+    || parsed.hostname === "localhost"
+    || parsed.hostname.endsWith(".lovable.app")
+    || parsed.hostname.endsWith(".lovableproject.com");
+  if ((parsed.protocol !== "https:" && parsed.hostname !== "localhost") || !hostnameAllowed || parsed.username || parsed.password) {
+    throw new HttpError("এই সাইটের জন্য browser upload চালু করা যাবে না।", 400);
+  }
+  return parsed.origin;
 }
 
 async function startMultipart(client: ReturnType<typeof createClient>, userId: string, connection: R2Context, body: Record<string, unknown>) {
@@ -194,6 +364,16 @@ async function startMultipart(client: ReturnType<typeof createClient>, userId: s
   const fileSize = safeInteger(body.fileSize, "File size", 1);
   if (fileSize > MAX_SINGLE_UPLOAD) throw new HttpError("একটি ভিডিও সর্বোচ্চ 5 GiB হতে পারে।", 413);
   const contentType = typeof body.contentType === "string" ? body.contentType.split(";")[0]?.trim().slice(0, 127) : "video/mp4";
+  const movieTitle = text(body.title ?? fileName.replace(/\.[^.]*$/, ""), "Movie title", 255);
+  const movieDescription = typeof body.description === "string" ? body.description.slice(0, 5000) : "";
+  const posterUrl = typeof body.posterUrl === "string" ? body.posterUrl.slice(0, 2048) : "";
+  if (posterUrl) {
+    let parsedPoster: URL;
+    try { parsedPoster = new URL(posterUrl); } catch { throw new HttpError("Poster URL must be a valid HTTPS URL."); }
+    if (parsedPoster.protocol !== "https:" || parsedPoster.username || parsedPoster.password) throw new HttpError("Poster URL must use HTTPS.");
+  }
+  const isPremium = body.isPremium === true;
+  const fileLastModified = body.fileLastModified === undefined ? 0 : safeInteger(body.fileLastModified, "File modification date");
   const requestedChunkSize = typeof body.chunkSize === "number" ? safeInteger(body.chunkSize, "Chunk size", MIN_PART_SIZE) : DEFAULT_PART_SIZE;
   const chunkSize = Math.min(Math.max(requestedChunkSize, MIN_PART_SIZE), MAX_PART_SIZE);
   const safeExtension = /^[a-z0-9]{1,8}$/.test(extension) ? extension : "mp4";
@@ -212,16 +392,31 @@ async function startMultipart(client: ReturnType<typeof createClient>, userId: s
     file_name: fileName,
     content_type: contentType || "application/octet-stream",
     file_size: fileSize,
+    file_last_modified: fileLastModified,
     chunk_size: chunkSize,
     upload_status: "uploading",
     uploaded_parts: [],
     user_id: userId,
+    movie_title: movieTitle,
+    movie_description: movieDescription,
+    poster_url: posterUrl,
+    is_premium: isPremium,
   }).select("id").single();
   if (error || !session) {
     const abort = new URL(objectUrl(connection, key));
     abort.searchParams.set("uploadId", uploadId);
     await signedClient.fetch(abort.toString(), { method: "DELETE" }).catch(() => undefined);
     throw new HttpError("Upload session could not be saved.", 500);
+  }
+  const { data: history, error: historyError } = await client.from("r2_upload_history").insert({
+    storage_connection_id: connection.id, session_id: session.id, file_size: fileSize, status: "uploading",
+  }).select("id").single();
+  if (historyError || !history) {
+    const abort = new URL(objectUrl(connection, key));
+    abort.searchParams.set("uploadId", uploadId);
+    await signedClient.fetch(abort.toString(), { method: "DELETE" }).catch(() => undefined);
+    await client.from("r2_upload_sessions").update({ upload_status: "failed", last_error: "Upload history could not be saved" }).eq("id", session.id);
+    throw new HttpError("Upload history could not be saved; the multipart upload was stopped.", 500);
   }
   const totalParts = Math.ceil(fileSize / chunkSize);
   const partUrls: Array<{ partNumber: number; start: number; end: number; url: string }> = [];
@@ -235,18 +430,17 @@ async function startMultipart(client: ReturnType<typeof createClient>, userId: s
     const signed = await signedClient.sign(new Request(signedUrl, { method: "PUT", headers: { "Content-Type": contentType || "application/octet-stream" } }), { aws: { signQuery: true } });
     partUrls.push({ partNumber, start, end, url: signed.url });
   }
-  const { error: historyError } = await client.from("r2_upload_history").insert({ storage_connection_id: connection.id, file_size: fileSize, status: "uploading" });
-  if (historyError) console.error("R2 upload history insert failed:", historyError.message);
-  return { sessionId: session.id, uploadId, key, fileName, fileSize, chunkSize, partUrls };
+  return { sessionId: session.id, historyId: history.id, uploadId, key, fileName, fileSize, chunkSize, partUrls };
 }
 
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return json({ error: "এই অনুরোধটি গ্রহণ করা যাচ্ছে না।" }, 405);
   let client: ReturnType<typeof createClient>;
+  let serverClient: ReturnType<typeof createClient>;
   let userId = "";
   try {
-    ({ client, user: { id: userId } } = await requireAdmin(request));
+    ({ client, serverClient, user: { id: userId } } = await requireAdmin(request));
     let body: unknown;
     try { body = await request.json(); } catch { throw new HttpError("অনুরোধের তথ্য পড়া যায়নি।"); }
     if (!isRecord(body)) throw new HttpError("অনুরোধের তথ্য সঠিক নয়।");
@@ -261,9 +455,11 @@ Deno.serve(async (request) => {
         ...entry,
         s3Configured: Boolean(Deno.env.get(ENCRYPTION_KEY_NAME)),
       }));
-      const { data: sessions } = await client.from("r2_upload_sessions").select("id,storage_connection_id,movie_id,multipart_upload_id,object_key,file_name,content_type,file_size,chunk_size,upload_status,uploaded_parts,last_error,user_id,created_at,updated_at").order("created_at", { ascending: false });
-      const { data: history } = await client.from("r2_upload_history").select("id,storage_connection_id,movie_id,status,error_message,file_size,started_at,completed_at,created_at").order("started_at", { ascending: false }).limit(200);
-      const { data: movies, error: moviesError } = await client.rpc("r2_list_movies_admin", { _connection_id: null });
+      const { data: sessions, error: sessionsError } = await serverClient.from("r2_upload_sessions").select("id,storage_connection_id,movie_id,multipart_upload_id,object_key,file_name,content_type,file_size,file_last_modified,chunk_size,upload_status,uploaded_parts,last_error,created_at,updated_at,movie_title,movie_description,poster_url,is_premium").order("created_at", { ascending: false });
+      if (sessionsError) throw sessionsError;
+      const { data: history, error: historyError } = await serverClient.from("r2_upload_history").select("id,session_id,storage_connection_id,movie_id,status,error_message,file_size,started_at,completed_at,created_at").order("started_at", { ascending: false }).limit(200);
+      if (historyError) throw historyError;
+      const { data: movies, error: moviesError } = await serverClient.rpc("r2_list_movies_admin_server", { _connection_id: null });
       if (moviesError) throw moviesError;
       return json({ connections, sessions: sessions ?? [], history: history ?? [], movies: (movies ?? []) as MovieRow[] });
     }
@@ -277,14 +473,29 @@ Deno.serve(async (request) => {
       const endpoint = new URL(endpointUrl);
       if (endpoint.protocol !== "https:" || endpoint.pathname !== "/" || endpoint.search || endpoint.hash) throw new HttpError("S3 endpoint must be an HTTPS origin.");
       if (!/^[a-f0-9]{32}$/i.test(accountId)) throw new HttpError("Cloudflare Account ID format is invalid.");
+      if (endpoint.hostname.toLowerCase() !== `${accountId.toLowerCase()}.r2.cloudflarestorage.com`) throw new HttpError("S3 endpoint অবশ্যই এই Account ID-এর Cloudflare R2 endpoint হতে হবে।");
       if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucketName)) throw new HttpError("R2 bucket name format is invalid.");
-      const accessKeyId = text(body.accessKeyId, "Access Key ID", 255);
-      const secretAccessKey = text(body.secretAccessKey, "Secret Access Key", 512);
+      const suppliedAccessKey = typeof body.accessKeyId === "string" ? body.accessKeyId.trim() : "";
+      const suppliedSecretKey = typeof body.secretAccessKey === "string" ? body.secretAccessKey.trim() : "";
+      if (Boolean(suppliedAccessKey) !== Boolean(suppliedSecretKey)) throw new HttpError("দুটি R2 key একসঙ্গে দিন, অথবা দুটিই ফাঁকা রাখুন।");
       const enabled = body.isEnabled === undefined ? true : body.isEnabled;
       if (typeof enabled !== "boolean") throw new HttpError("Enabled status is invalid.");
       const priority = body.priority === undefined ? 0 : safeInteger(body.priority, "Priority");
-      const encrypted = await encryptCredentials({ accessKeyId, secretAccessKey });
-      const { data: savedId, error } = await client.rpc("r2_save_connection", {
+      let encrypted: string;
+      if (suppliedAccessKey && suppliedSecretKey) {
+        encrypted = await encryptCredentials({
+          accessKeyId: text(suppliedAccessKey, "Access Key ID", 255),
+          secretAccessKey: text(suppliedSecretKey, "Secret Access Key", 512),
+        });
+      } else {
+        if (!id) throw new HttpError("নতুন storage যোগ করতে Access Key ID ও Secret Access Key লাগবে।");
+        const { data: runtime, error: runtimeError } = await serverClient.rpc("r2_get_connection_runtime_server", { _id: id });
+        if (runtimeError) throw new HttpError("আগের storage key পাওয়া যায়নি। নতুন key দিন।", 404);
+        encrypted = runtime?.[0]?.encrypted_credentials;
+        if (!encrypted) throw new HttpError("আগের storage key পাওয়া যায়নি। নতুন key দিন।");
+        await decryptCredentials(encrypted);
+      }
+      const { data: savedId, error } = await serverClient.rpc("r2_save_connection_server", {
         _id: id,
         _storage_name: storageName,
         _account_id: accountId,
@@ -301,55 +512,99 @@ Deno.serve(async (request) => {
     if (action === "set-enabled") {
       const id = text(body.connectionId, "Storage ID", 64);
       if (typeof body.enabled !== "boolean") throw new HttpError("Enabled status is invalid.");
-      const { error } = await client.from("r2_storage_connections").update({ is_enabled: body.enabled, updated_at: new Date().toISOString() }).eq("id", id).is("archived_at", null);
-      if (error) throw error;
+      const { data, error } = await serverClient.rpc("r2_set_connection_enabled_server", { _id: id, _enabled: body.enabled });
+      if (error || !data) throw new HttpError(error?.message || "Storage connection could not be updated.", 404);
       return json({ updated: true });
     }
 
     if (action === "archive-connection") {
       if (body.confirm !== true) throw new HttpError("Connection archive confirmation is required.");
       const id = text(body.connectionId, "Storage ID", 64);
-      const { data, error } = await client.rpc("r2_archive_connection", { _id: id });
+      const { data, error } = await serverClient.rpc("r2_archive_connection_server", { _id: id });
       if (error || !data?.length) throw new HttpError(error?.message || "Connection archive failed.", 500);
       return json({ archived: data[0].archived, movieCount: data[0].movie_count });
     }
 
-    if (action === "overview" || action === "test-connection") {
-      const connection = await getRuntimeContext(client, text(body.connectionId, "Storage ID", 64));
+    if (action === "configure-cors") {
+      if (body.confirm !== true) throw new HttpError("আপলোড চালু করার আগে নিশ্চিত করুন।");
+      const connection = await getRuntimeContext(client, text(body.connectionId, "Storage ID", 64), serverClient);
+      const origin = validateAllowedOrigin(request.headers.get("Origin") ?? "");
+      const existingRules = await getCloudflareCorsRules(connection);
+      const updatedRules = appendR2UploadOrigin(existingRules, origin);
+      if (updatedRules !== existingRules) await cloudflareCorsRequest(connection, "PUT", updatedRules);
+      return json({ configured: true, alreadyConfigured: updatedRules === existingRules });
+    }
+
+    if (action === "connection-nav") {
+      const { data, error } = await client.from("r2_storage_connections")
+        .select("id,storage_name,is_enabled,priority,connection_status,usage_bytes,object_count,archived_at")
+        .order("priority", { ascending: false });
+      if (error) throw error;
+      return json({ connections: (data ?? []).filter((item) => !item.archived_at) });
+    }
+
+    if (action === "overview") {
+      const connection = await getRuntimeContext(client, text(body.connectionId, "Storage ID", 64), serverClient);
       const listed = await listObjects(connection, "videos/", 1000);
       const latestFiles = listed.files.sort((a, b) => b.key.localeCompare(a.key)).slice(0, 50);
-      const usageBytes = listed.files.reduce((sum, file) => sum + (Number.isFinite(file.size) ? file.size : 0), 0);
-      await updateStatus(client, connection, "healthy", usageBytes, listed.files.length);
-      const { data: sessions } = await client.from("r2_upload_sessions").select("id,storage_connection_id,movie_id,multipart_upload_id,object_key,file_name,content_type,file_size,chunk_size,upload_status,uploaded_parts,last_error,user_id,created_at,updated_at").eq("storage_connection_id", connection.id).order("created_at", { ascending: false });
-      const { data: history } = await client.from("r2_upload_history").select("id,storage_connection_id,movie_id,status,error_message,file_size,started_at,completed_at,created_at").eq("storage_connection_id", connection.id).order("started_at", { ascending: false }).limit(100);
-      const { data: movies, error: movieError } = await client.rpc("r2_list_movies_admin", { _connection_id: connection.id });
+      const metricsResult = await Promise.allSettled([getCloudflareR2Metrics(connection)]);
+      const metrics = metricsResult[0]?.status === "fulfilled" ? metricsResult[0].value : null;
+      const usageBytes = metrics?.payloadSize ?? (!listed.isTruncated ? listed.files.reduce((sum, file) => sum + (Number.isFinite(file.size) ? file.size : 0), 0) : null);
+      const objectCount = metrics?.objectCount ?? (!listed.isTruncated ? listed.files.length : null);
+      await updateStatus(serverClient, connection, "healthy", usageBytes ?? undefined, objectCount ?? undefined);
+      const origin = request.headers.get("Origin") ?? "";
+      let corsError: { status?: number; details?: string } | undefined;
+      let uploadAllowed = false;
+      try {
+        const rules = await getCloudflareCorsRules(connection);
+        uploadAllowed = allowsR2Upload(rules, origin);
+      } catch (error) {
+        corsError = { status: error instanceof HttpError ? error.status : 502, details: error instanceof Error ? error.message : "CORS permission could not be checked." };
+      }
+      const { data: sessions, error: sessionsError } = await serverClient.from("r2_upload_sessions").select("id,storage_connection_id,movie_id,multipart_upload_id,object_key,file_name,content_type,file_size,file_last_modified,chunk_size,upload_status,uploaded_parts,last_error,created_at,updated_at,movie_title,movie_description,poster_url,is_premium").eq("storage_connection_id", connection.id).order("created_at", { ascending: false });
+      if (sessionsError) throw sessionsError;
+      const { data: history, error: historyError } = await serverClient.from("r2_upload_history").select("id,session_id,storage_connection_id,movie_id,status,error_message,file_size,started_at,completed_at,created_at").eq("storage_connection_id", connection.id).order("started_at", { ascending: false }).limit(100);
+      if (historyError) throw historyError;
+      const { data: movies, error: movieError } = await serverClient.rpc("r2_list_movies_admin_server", { _connection_id: connection.id });
       if (movieError) throw movieError;
-      return json({ connectionId: connection.id, health: "healthy", uploadAllowed: true, bucketUsageBytes: usageBytes, bucketObjectCount: listed.files.length, files: latestFiles, isTruncated: listed.isTruncated, sessions: sessions ?? [], history: history ?? [], movies: (movies ?? []) as MovieRow[], lastCheckedAt: new Date().toISOString() });
+      const metricsError = metricsResult[0]?.status === "rejected" ? metricsResult[0].reason : null;
+      return json({ connectionId: connection.id, health: "healthy", uploadAllowed, ...(corsError ? { corsError } : {}), ...(metricsError ? { metricsError: { status: metricsError instanceof HttpError ? metricsError.status : undefined, details: metricsError instanceof Error ? metricsError.message : "R2 metrics unavailable." } } : {}), bucketUsageBytes: usageBytes, bucketObjectCount: objectCount, metricsDate: metrics?.datetime ?? null, files: latestFiles, isTruncated: listed.isTruncated, sessions: sessions ?? [], history: history ?? [], movies: (movies ?? []) as MovieRow[], lastCheckedAt: new Date().toISOString() });
     }
 
     if (action === "list-files") {
-      const connection = await getRuntimeContext(client, text(body.connectionId, "Storage ID", 64));
+      const connection = await getRuntimeContext(client, text(body.connectionId, "Storage ID", 64), serverClient);
       const prefix = typeof body.prefix === "string" ? body.prefix.slice(0, 1024) : "videos/";
       const maxKeys = typeof body.maxKeys === "number" ? safeInteger(body.maxKeys, "Maximum keys", 1) : 100;
       return json(await listObjects(connection, prefix, maxKeys));
     }
 
+    if (action === "test-connection") {
+      const id = text(body.connectionId, "Storage ID", 64);
+      return json(await startConnectionTest(client, serverClient, id));
+    }
+
     if (action === "upload-start") {
-      const connection = await getConnection(client, text(body.connectionId, "Storage ID", 64));
+      const connection = await getConnection(client, text(body.connectionId, "Storage ID", 64), false, serverClient);
       await assertBucketAllowsBrowserUpload(connection, request.headers.get("Origin") ?? "");
-      const result = await startMultipart(client, userId, connection, body);
+      const result = await startMultipart(serverClient, userId, connection, body);
       return json(result);
     }
 
     if (action === "upload-refresh") {
       const sessionId = text(body.sessionId, "Upload session", 64);
-      const { data: session, error } = await client.from("r2_upload_sessions").select("*").eq("id", sessionId).maybeSingle();
+      const { data: session, error } = await serverClient.from("r2_upload_sessions").select("*").eq("id", sessionId).maybeSingle();
       if (error || !session) throw new HttpError("Upload session not found.", 404);
-      const connection = await getConnection(client, session.storage_connection_id);
+      if (!TRANSITIONS[session.upload_status]?.has("uploading")) throw new HttpError("Upload session is already closed.", 409);
+      const connection = await getConnection(client, session.storage_connection_id, false, serverClient);
       await assertBucketAllowsBrowserUpload(connection, request.headers.get("Origin") ?? "");
       const partSize = Number(session.chunk_size);
       const totalParts = Math.ceil(Number(session.file_size) / partSize);
       const knownParts = session.uploaded_parts as Part[];
+      if (!TRANSITIONS[session.upload_status]?.has("uploading")) throw new HttpError("Upload session is already closed.", 409);
+      if (session.upload_status !== "uploading") {
+        await updateSessionStatus(serverClient, sessionId, { upload_status: "uploading", last_error: null }, ["paused", "failed"]);
+        await updateHistoryForSession(serverClient, sessionId, { status: "uploading", error_message: null, completed_at: null });
+      }
       const urls = [];
       for (let partNumber = 1; partNumber <= totalParts; partNumber += 1) {
         if (knownParts.some((part) => part.partNumber === partNumber)) continue;
@@ -370,41 +625,46 @@ Deno.serve(async (request) => {
       const partNumber = safeInteger(body.partNumber, "Part number", 1);
       const etag = text(body.etag, "ETag", 512).replace(/^"|"$/g, "");
       const size = safeInteger(body.size, "Part size", 1);
-      const { data: session, error } = await client.from("r2_upload_sessions").select("uploaded_parts,file_size,chunk_size").eq("id", sessionId).maybeSingle();
+      const { data: session, error } = await serverClient.from("r2_upload_sessions").select("uploaded_parts,file_size,chunk_size,storage_connection_id,upload_status").eq("id", sessionId).maybeSingle();
       if (error || !session) throw new HttpError("Upload session not found.", 404);
+      if (session.upload_status !== "uploading") throw new HttpError("Upload must be refreshed before saving another part.", 409);
       const totalParts = Math.ceil(Number(session.file_size) / Number(session.chunk_size));
       if (partNumber > totalParts) throw new HttpError("Part number is outside the upload session.");
+      const expectedSize = partNumber === totalParts
+        ? Number(session.file_size) - (totalParts - 1) * Number(session.chunk_size)
+        : Number(session.chunk_size);
+      if (size !== expectedSize) throw new HttpError("Uploaded part size does not match the session.");
       const parts = Array.isArray(session.uploaded_parts) ? session.uploaded_parts as Part[] : [];
       const nextPart: Part = { partNumber, etag, size };
       const merged = [...parts.filter((part) => part.partNumber !== partNumber), nextPart].sort((a, b) => a.partNumber - b.partNumber);
-      const { error: saveError } = await client.from("r2_upload_sessions").update({ uploaded_parts: merged, upload_status: "uploading", updated_at: new Date().toISOString() }).eq("id", sessionId);
-      if (saveError) throw saveError;
+      const { data: updated, error: saveError } = await serverClient.from("r2_upload_sessions").update({ uploaded_parts: merged, upload_status: "uploading", last_error: null, updated_at: new Date().toISOString() }).eq("id", sessionId).eq("storage_connection_id", session.storage_connection_id).eq("upload_status", session.upload_status).select("id").maybeSingle();
+      if (saveError || !updated) throw new HttpError(saveError?.message || "Upload session changed; refresh before retrying.", 409);
       return json({ saved: true, uploadedParts: merged });
     }
 
     if (action === "upload-pause") {
       const sessionId = text(body.sessionId, "Upload session", 64);
-      const { error } = await client.from("r2_upload_sessions").update({ upload_status: "paused", updated_at: new Date().toISOString() }).eq("id", sessionId);
-      if (error) throw error;
+      const session = await updateSessionStatus(serverClient, sessionId, { upload_status: "paused" }, ["uploading"]);
+      await updateHistoryForSession(serverClient, sessionId, { status: "paused" });
+      await updateStatus(serverClient, await getConnection(client, session.storage_connection_id, true, serverClient), "healthy");
       return json({ paused: true });
     }
 
     if (action === "upload-fail") {
       const sessionId = text(body.sessionId, "Upload session", 64);
       const message = typeof body.error === "string" ? body.error.slice(0, 1000) : "Upload failed";
-      const { data: session } = await client.from("r2_upload_sessions").select("storage_connection_id,file_size").eq("id", sessionId).maybeSingle();
-      if (!session) throw new HttpError("Upload session not found.", 404);
-      await client.from("r2_upload_sessions").update({ upload_status: "failed", last_error: message, updated_at: new Date().toISOString() }).eq("id", sessionId);
-      await client.from("r2_upload_history").update({ status: "failed", error_message: message, completed_at: new Date().toISOString() }).eq("storage_connection_id", session.storage_connection_id).eq("status", "uploading").eq("file_size", session.file_size);
-      await updateStatus(client, await getConnection(client, session.storage_connection_id, true), "unhealthy");
+      const session = await updateSessionStatus(serverClient, sessionId, { upload_status: "failed", last_error: message }, ["uploading", "paused", "failed"]);
+      await updateHistoryForSession(serverClient, sessionId, { status: "failed", error_message: message, completed_at: new Date().toISOString() });
       return json({ failed: true });
     }
 
     if (action === "upload-complete" || action === "upload-cancel") {
       const sessionId = text(body.sessionId, "Upload session", 64);
-      const { data: session, error } = await client.from("r2_upload_sessions").select("*").eq("id", sessionId).maybeSingle();
+      const { data: session, error } = await serverClient.from("r2_upload_sessions").select("*").eq("id", sessionId).maybeSingle();
       if (error || !session) throw new HttpError("Upload session not found.", 404);
-      const connection = await getConnection(client, session.storage_connection_id, action === "upload-cancel");
+      const allowedStatuses = action === "upload-cancel" ? ["uploading", "paused", "failed"] : ["uploading"];
+      if (!allowedStatuses.includes(session.upload_status)) throw new HttpError("এই upload session ইতিমধ্যে বন্ধ হয়েছে।", 409);
+      const connection = await getConnection(client, session.storage_connection_id, action === "upload-cancel", serverClient);
       const s3 = clientFor(connection);
       const target = new URL(objectUrl(connection, session.object_key));
       target.searchParams.set("uploadId", session.multipart_upload_id ?? "");
@@ -412,8 +672,8 @@ Deno.serve(async (request) => {
         const response = await s3.fetch(target.toString(), { method: "DELETE" });
         const bodyText = await response.text();
         if (!response.ok) throw new HttpError(`Multipart upload abort failed [${response.status}]: ${bodyText}`, response.status);
-        await client.from("r2_upload_sessions").update({ upload_status: "cancelled", updated_at: new Date().toISOString() }).eq("id", sessionId);
-        await client.from("r2_upload_history").update({ status: "cancelled", completed_at: new Date().toISOString() }).eq("storage_connection_id", session.storage_connection_id).eq("status", "uploading").eq("file_size", session.file_size);
+        await updateSessionStatus(serverClient, sessionId, { upload_status: "cancelled" }, ["uploading", "paused", "failed"]);
+        await updateHistoryForSession(serverClient, sessionId, { status: "cancelled", completed_at: new Date().toISOString() });
         return json({ cancelled: true });
       }
       const parts = Array.isArray(session.uploaded_parts) ? session.uploaded_parts as Part[] : [];
@@ -423,11 +683,11 @@ Deno.serve(async (request) => {
       const complete = await s3.fetch(target.toString(), { method: "POST", headers: { "Content-Type": "application/xml" }, body: xml });
       const completeXml = await complete.text();
       if (!complete.ok || /<Error>/i.test(completeXml)) throw new HttpError(`Multipart upload completion failed [${complete.status}]: ${completeXml}`, complete.status || 502);
-      const movieTitle = typeof body.title === "string" && body.title.trim() ? body.title.trim().slice(0, 255) : String(session.file_name).replace(/\.[^.]*$/, "");
-      const description = typeof body.description === "string" ? body.description.slice(0, 5000) : "";
-      const posterUrl = typeof body.posterUrl === "string" ? body.posterUrl.slice(0, 2048) : "";
-      const isPremium = body.isPremium === true;
-      const { data: movie, error: movieError } = await client.from("r2_movies").insert({
+      const movieTitle = typeof session.movie_title === "string" && session.movie_title.trim() ? session.movie_title : String(session.file_name).replace(/\.[^.]*$/, "");
+      const description = typeof session.movie_description === "string" ? session.movie_description : "";
+      const posterUrl = typeof session.poster_url === "string" ? session.poster_url : "";
+      const isPremium = session.is_premium === true;
+      const { data: movie, error: movieError } = await serverClient.from("r2_movies").insert({
         title: movieTitle,
         description,
         poster_url: posterUrl,
@@ -440,36 +700,45 @@ Deno.serve(async (request) => {
         is_premium: isPremium,
       }).select("*").single();
       if (movieError || !movie) {
-        await client.from("r2_upload_sessions").update({ upload_status: "failed", last_error: "Movie metadata save failed", updated_at: new Date().toISOString() }).eq("id", sessionId);
+        await updateSessionStatus(serverClient, sessionId, { upload_status: "failed", last_error: "Movie metadata save failed" }, ["uploading"]);
         throw new HttpError("File uploaded, but movie record could not be saved. It remains in the selected bucket for recovery.", 500);
       }
-      await client.from("r2_upload_sessions").update({ movie_id: movie.id, upload_status: "completed", updated_at: new Date().toISOString() }).eq("id", sessionId);
-      await client.from("r2_upload_history").update({ movie_id: movie.id, status: "completed", completed_at: new Date().toISOString() }).eq("storage_connection_id", connection.id).eq("status", "uploading").eq("file_size", session.file_size);
-      await updateStatus(client, connection, "healthy");
+      await updateSessionStatus(serverClient, sessionId, { movie_id: movie.id, upload_status: "completed", last_error: null }, ["uploading"]);
+      await updateHistoryForSession(serverClient, sessionId, { movie_id: movie.id, status: "completed", completed_at: new Date().toISOString() });
+      await updateStatus(serverClient, connection, "healthy");
       return json({ movie, completed: true });
     }
 
     if (action === "link-movie-to-episode") {
       const movieId = text(body.movieId, "Movie ID", 64);
       const episodeId = text(body.episodeId, "Episode ID", 64);
-      const { data: movie } = await client.from("r2_movies").select("id,upload_status").eq("id", movieId).maybeSingle();
+      const { data: movie } = await serverClient.from("r2_movies").select("id,upload_status").eq("id", movieId).maybeSingle();
       if (!movie || movie.upload_status !== "uploaded") throw new HttpError("Uploaded movie not found.", 404);
-      const { error } = await client.from("episodes").update({ r2_movie_id: movieId, video_url: "" }).eq("id", episodeId);
+      const { data: episode, error: episodeError } = await client.from("episodes").select("id,video_url").eq("id", episodeId).maybeSingle();
+      if (episodeError || !episode) throw new HttpError("Episode not found.", 404);
+      if (typeof episode.video_url === "string" && episode.video_url.trim() && body.replaceExisting !== true) {
+        throw new HttpError("This episode already has an external video link. Confirm before replacing it.", 409);
+      }
+      if (body.replaceExisting !== true && body.preserveExternalLink !== true) {
+        throw new HttpError("Confirm that the old external video link should remain available as a fallback.", 409);
+      }
+      const selectedSeriesId = typeof body.seriesId === "string" ? body.seriesId : "";
+      const selectedSeasonId = typeof body.seasonId === "string" ? body.seasonId : "";
+      const { data: season, error: seasonError } = await client.from("seasons").select("id,series_id").eq("id", selectedSeasonId).maybeSingle();
+      if (seasonError || !season || season.series_id !== selectedSeriesId) throw new HttpError("Episode does not belong to the selected series and season.", 400);
+      const { error } = await client.from("episodes").update({
+        r2_movie_id: movieId,
+      }).eq("id", episodeId).eq("season_id", selectedSeasonId);
       if (error) throw error;
       return json({ linked: true });
     }
 
+    if (action === "customer-movies" || action === "customer-playback") {
+      throw new HttpError("Customer movie listings and playback use the separate customer service.", 410);
+    }
+
     if (action === "playback-url") {
-      const movieId = text(body.movieId, "Movie ID", 64);
-      const episodeId = typeof body.episodeId === "string" && body.episodeId ? body.episodeId : null;
-      const { data, error } = await client.rpc("r2_get_playback_target", { _movie_id: movieId, _episode_id: episodeId });
-      if (error || !data?.length) throw new HttpError(error?.message || "ভিডিও দেখা যাচ্ছে না।", error?.code === "42501" ? 403 : 404);
-      const target = data[0] as { storage_connection_id: string; bucket_name: string; object_key: string; encrypted_credentials: string; account_id: string; endpoint_url: string };
-      const connection = await getRuntimeContext(client, target.storage_connection_id);
-      const signedUrl = new URL(objectUrl(connection, target.object_key));
-      signedUrl.searchParams.set("X-Amz-Expires", "900");
-      const signed = await clientFor(connection).sign(new Request(signedUrl), { aws: { signQuery: true } });
-      return json({ url: signed.url, expiresIn: 900 });
+      throw new HttpError("Playback links are issued through the customer playback service.", 410);
     }
 
     throw new HttpError("এই অনুরোধটি গ্রহণ করা যাচ্ছে না।");

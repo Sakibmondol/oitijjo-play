@@ -386,6 +386,7 @@ export type Database = {
           file_size: number
           id: string
           movie_id: string | null
+          session_id: string | null
           started_at: string
           status: string
           storage_connection_id: string
@@ -397,6 +398,7 @@ export type Database = {
           file_size?: number
           id?: string
           movie_id?: string | null
+          session_id?: string | null
           started_at?: string
           status: string
           storage_connection_id: string
@@ -408,6 +410,7 @@ export type Database = {
           file_size?: number
           id?: string
           movie_id?: string | null
+          session_id?: string | null
           started_at?: string
           status?: string
           storage_connection_id?: string
@@ -418,6 +421,13 @@ export type Database = {
             columns: ["movie_id"]
             isOneToOne: false
             referencedRelation: "r2_movies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "r2_upload_history_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "r2_upload_sessions"
             referencedColumns: ["id"]
           },
           {
@@ -434,13 +444,18 @@ export type Database = {
           chunk_size: number
           content_type: string
           created_at: string
+          file_last_modified: number
           file_name: string
           file_size: number
           id: string
+          is_premium: boolean
           last_error: string | null
+          movie_description: string
           movie_id: string | null
+          movie_title: string
           multipart_upload_id: string | null
           object_key: string
+          poster_url: string
           storage_connection_id: string
           updated_at: string
           upload_status: string
@@ -451,13 +466,18 @@ export type Database = {
           chunk_size: number
           content_type: string
           created_at?: string
+          file_last_modified?: number
           file_name: string
           file_size: number
           id?: string
+          is_premium?: boolean
           last_error?: string | null
+          movie_description?: string
           movie_id?: string | null
+          movie_title?: string
           multipart_upload_id?: string | null
           object_key: string
+          poster_url?: string
           storage_connection_id: string
           updated_at?: string
           upload_status?: string
@@ -468,13 +488,18 @@ export type Database = {
           chunk_size?: number
           content_type?: string
           created_at?: string
+          file_last_modified?: number
           file_name?: string
           file_size?: number
           id?: string
+          is_premium?: boolean
           last_error?: string | null
+          movie_description?: string
           movie_id?: string | null
+          movie_title?: string
           multipart_upload_id?: string | null
           object_key?: string
+          poster_url?: string
           storage_connection_id?: string
           updated_at?: string
           upload_status?: string
@@ -769,7 +794,23 @@ export type Database = {
           movie_count: number
         }[]
       }
+      r2_archive_connection_server: {
+        Args: { _id: string }
+        Returns: {
+          archived: boolean
+          movie_count: number
+        }[]
+      }
       r2_get_connection_runtime: {
+        Args: { _id: string }
+        Returns: {
+          account_id: string
+          bucket_name: string
+          encrypted_credentials: string
+          endpoint_url: string
+        }[]
+      }
+      r2_get_connection_runtime_server: {
         Args: { _id: string }
         Returns: {
           account_id: string
@@ -801,7 +842,37 @@ export type Database = {
           storage_connection_id: string
         }[]
       }
+      r2_get_playback_target_for_user: {
+        Args: { _episode_id: string; _movie_id: string; _user_id: string }
+        Returns: {
+          account_id: string
+          bucket_name: string
+          encrypted_credentials: string
+          endpoint_url: string
+          object_key: string
+          storage_connection_id: string
+        }[]
+      }
       r2_list_movies_admin: {
+        Args: { _connection_id?: string }
+        Returns: {
+          bucket_name: string
+          created_at: string
+          description: string
+          file_size: number
+          file_type: string
+          id: string
+          is_premium: boolean
+          object_key: string
+          poster_url: string
+          storage_connection_id: string
+          title: string
+          updated_at: string
+          upload_status: string
+          uploaded_at: string
+        }[]
+      }
+      r2_list_movies_admin_server: {
         Args: { _connection_id?: string }
         Returns: {
           bucket_name: string
@@ -833,7 +904,38 @@ export type Database = {
         }
         Returns: string
       }
+      r2_save_connection_server: {
+        Args: {
+          _account_id: string
+          _bucket_name: string
+          _encrypted_credentials: string
+          _endpoint_url: string
+          _id: string
+          _is_enabled: boolean
+          _priority: number
+          _storage_name: string
+        }
+        Returns: string
+      }
+      r2_set_connection_enabled: {
+        Args: { _enabled: boolean; _id: string }
+        Returns: boolean
+      }
+      r2_set_connection_enabled_server: {
+        Args: { _enabled: boolean; _id: string }
+        Returns: boolean
+      }
       r2_update_connection_status: {
+        Args: {
+          _checked_at?: string
+          _id: string
+          _object_count?: number
+          _status: string
+          _usage_bytes?: number
+        }
+        Returns: boolean
+      }
+      r2_update_connection_status_server: {
         Args: {
           _checked_at?: string
           _id: string

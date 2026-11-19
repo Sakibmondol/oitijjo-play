@@ -32,6 +32,7 @@ import AdminPremiumMembers from "./pages/admin/AdminPremiumMembers.tsx";
 import AdminSettings from "./pages/admin/AdminSettings.tsx";
 import AdminR2Storage from "./pages/admin/AdminR2Storage.tsx";
 import WatchAdInterstitial from "./pages/WatchAdInterstitial.tsx";
+import Movies from "./pages/Movies.tsx";
 
 const queryClient = new QueryClient();
 
@@ -49,6 +50,7 @@ const App = () => (
               <Route path="/genres" element={<Genres />} />
               <Route path="/pricing" element={<Premium />} />
               <Route path="/series/:id" element={<SeriesDetail />} />
+              <Route path="/movies" element={<Movies />} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="/watchlist" element={<Watchlist />} />
@@ -68,8 +70,7 @@ const App = () => (
               <Route path="/admin/premium-members" element={<AdminPremiumMembers />} />
               <Route path="/admin/packages" element={<AdminPackages />} />
               <Route path="/admin/settings" element={<AdminSettings />} />
-              <Route path="/admin/storage" element={<AdminR2Storage />} />
-              <Route path="/watch" element={<WatchAdInterstitial />} />
+              <Route path="/admin/storage/:connectionId?" element={<AdminR2Storage />} />
               <Route path="/watch" element={<WatchAdInterstitial />} />
               <Route path="*" element={<NotFound />} />
             </Routes>

@@ -6,8 +6,9 @@ import { useSeries } from "@/context/SeriesContext";
 import type { Season } from "@/data/series";
 import BengaliSummaryDraft from "@/components/admin/BengaliSummaryDraft";
 import type { SummaryInput } from "@/lib/series-summary";
+import { R2MoviePicker } from "@/components/admin/R2MoviePicker";
 
-interface EpisodeForm { title: string; duration: string; isPremium: boolean; videoUrl: string; }
+interface EpisodeForm { title: string; duration: string; isPremium: boolean; videoUrl: string; r2MovieId: string; }
 interface SeasonForm { title: string; episodes: EpisodeForm[]; isOpen: boolean; }
 
 const AdminSeriesEdit = () => {
@@ -32,16 +33,16 @@ const AdminSeriesEdit = () => {
     setTitle(series.title); setGenre(series.genre.join(", ")); setReleaseDate(series.releaseDate);
     setStatus(series.status); setRating(String(series.rating)); setDescription(series.description);
     setThumbnailPreview(series.thumbnail); setThumbnailUrl(series.thumbnail || "");
-    setSeasons(series.seasons.map((s) => ({ title: s.title, isOpen: false, episodes: s.episodes.map((ep) => ({ title: ep.title, duration: ep.duration, isPremium: ep.isPremium, videoUrl: ep.videoUrl || "" })) })));
+    setSeasons(series.seasons.map((s) => ({ title: s.title, isOpen: false, episodes: s.episodes.map((ep) => ({ title: ep.title, duration: ep.duration, isPremium: ep.isPremium, videoUrl: ep.videoUrl || "", r2MovieId: ep.r2MovieId || "" })) })));
   }, [series]);
 
   if (!series) return <div className="min-h-screen bg-background flex items-center justify-center"><p className="text-muted-foreground text-sm">সিরিজ পাওয়া যায়নি</p></div>;
 
-  const addSeason = () => setSeasons([...seasons, { title: `সিজন ${seasons.length + 1}`, isOpen: true, episodes: [{ title: "", duration: "", isPremium: false, videoUrl: "" }] }]);
+  const addSeason = () => setSeasons([...seasons, { title: `সিজন ${seasons.length + 1}`, isOpen: true, episodes: [{ title: "", duration: "", isPremium: false, videoUrl: "", r2MovieId: "" }] }]);
   const removeSeason = (i: number) => { if (seasons.length > 1) setSeasons(seasons.filter((_, j) => j !== i)); };
   const toggleSeason = (i: number) => setSeasons(seasons.map((s, j) => j === i ? { ...s, isOpen: !s.isOpen } : s));
   const updateSeasonTitle = (i: number, v: string) => setSeasons(seasons.map((s, j) => j === i ? { ...s, title: v } : s));
-  const addEpisode = (si: number) => setSeasons(seasons.map((s, i) => i === si ? { ...s, episodes: [...s.episodes, { title: "", duration: "", isPremium: false, videoUrl: "" }] } : s));
+  const addEpisode = (si: number) => setSeasons(seasons.map((s, i) => i === si ? { ...s, episodes: [...s.episodes, { title: "", duration: "", isPremium: false, videoUrl: "", r2MovieId: "" }] } : s));
   const removeEpisode = (si: number, ei: number) => setSeasons(seasons.map((s, i) => i === si ? { ...s, episodes: s.episodes.filter((_, j) => j !== ei) } : s));
   const updateEpisode = (si: number, ei: number, field: string, value: string | boolean) => setSeasons(seasons.map((s, i) => i === si ? { ...s, episodes: s.episodes.map((ep, j) => j === ei ? { ...ep, [field]: value } : ep) } : s));
 
@@ -53,7 +54,7 @@ const AdminSeriesEdit = () => {
         id: `temp-${si}`, number: si + 1, title: s.title || `সিজন ${si + 1}`,
         episodes: s.episodes.filter((ep) => ep.title).map((ep, ei) => ({
           id: `temp-${si}-${ei}`, number: ei + 1, title: ep.title, duration: ep.duration || "0 min",
-          thumbnail: thumbnailPreview || series.thumbnail, isPremium: ep.isPremium, videoUrl: ep.videoUrl || undefined,
+          thumbnail: thumbnailPreview || series.thumbnail, isPremium: ep.isPremium, videoUrl: ep.videoUrl || undefined, r2MovieId: ep.r2MovieId || undefined,
         })),
       }));
       await updateSeries(series.id, { title, description, thumbnail: thumbnailUrl || series.thumbnail, genre: genre.split(",").map((g) => g.trim()).filter(Boolean), rating: parseFloat(rating) || 0, releaseDate, status, seasons: builtSeasons });
@@ -145,7 +146,10 @@ const AdminSeriesEdit = () => {
                             <input type="checkbox" checked={ep.isPremium} onChange={(e) => updateEpisode(si, ei, "isPremium", e.target.checked)} className="accent-primary w-3 h-3" /> Premium
                           </label>
                         </div>
-                        <input type="text" placeholder="ভিডিও লিংক URL" value={ep.videoUrl} onChange={(e) => updateEpisode(si, ei, "videoUrl", e.target.value)} className={`w-full ${sinp}`} />
+                        <input type="text" placeholder={ep.r2MovieId ? "আগের লিংক রাখা হয়েছে" : "ভিডিও লিংক URL"} value={ep.videoUrl} onChange={(e) => updateEpisode(si, ei, "videoUrl", e.target.value)} className={`w-full ${sinp}`} />
+                        <R2MoviePicker value={ep.r2MovieId} onChange={(r2MovieId) => {
+                          updateEpisode(si, ei, "r2MovieId", r2MovieId);
+                        }} />
                       </div>
                     ))}
                     <button type="button" onClick={() => addEpisode(si)} className="flex items-center gap-1 text-[10px] text-primary hover:underline w-full justify-center py-1.5"><Plus size={11} /> এপিসোড</button>

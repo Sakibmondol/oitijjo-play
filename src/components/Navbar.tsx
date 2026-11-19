@@ -51,6 +51,7 @@ const Navbar = () => {
           <div className="hidden md:flex items-center gap-8">
             <Link to="/" className="text-sm font-medium text-foreground/80 hover:text-foreground transition-colors">হোম</Link>
             <Link to="/series" className="text-sm font-medium text-foreground/80 hover:text-foreground transition-colors">সব সিরিজ</Link>
+            <Link to="/movies" className="text-sm font-medium text-foreground/80 hover:text-foreground transition-colors">মুভি</Link>
             <Link to="/genres" className="text-sm font-medium text-foreground/80 hover:text-foreground transition-colors">জনরা</Link>
             <Link to="/pricing" className="text-sm font-medium text-foreground/80 hover:text-foreground transition-colors">প্রিমিয়াম</Link>
           </div>
@@ -157,6 +158,7 @@ const Navbar = () => {
             <div className="px-4 py-4 flex flex-col gap-3">
               <Link to="/" className="text-sm font-medium text-foreground/80 py-2" onClick={() => setIsMenuOpen(false)}>হোম</Link>
               <Link to="/series" className="text-sm font-medium text-foreground/80 py-2" onClick={() => setIsMenuOpen(false)}>সব সিরিজ</Link>
+              <Link to="/movies" className="text-sm font-medium text-foreground/80 py-2" onClick={() => setIsMenuOpen(false)}>মুভি</Link>
               <Link to="/genres" className="text-sm font-medium text-foreground/80 py-2" onClick={() => setIsMenuOpen(false)}>জনরা</Link>
               <Link to="/pricing" className="text-sm font-medium text-foreground/80 py-2" onClick={() => setIsMenuOpen(false)}>প্রিমিয়াম</Link>
             </div>

@@ -10,6 +10,8 @@ import { usePremium } from "@/hooks/usePremium";
 import { useWatchlist } from "@/hooks/useWatchlist";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import type { Episode } from "@/data/series";
 
 const SeriesDetail = () => {
   const { id } = useParams();
@@ -24,18 +26,42 @@ const SeriesDetail = () => {
   const [selectedEpisode, setSelectedEpisode] = useState(0);
   const [seasonDropdownOpen, setSeasonDropdownOpen] = useState(false);
 
-  const handleWatch = (videoUrl: string | undefined, isEpPremium?: boolean) => {
-    if (!videoUrl) return;
-    if (isEpPremium && !isPremium) {
+  const handleWatch = async (episode: Episode | undefined) => {
+    if (!episode?.videoUrl && !episode?.r2MovieId) return;
+    if (episode?.isPremium && !isPremium) {
       toast.error("এটি VIP কন্টেন্ট। প্রিমিয়াম সাবস্ক্রিপশন কিনুন!");
       navigate("/pricing");
       return;
     }
-    if (isPremium) {
-      window.open(videoUrl, "_blank");
-    } else {
-      navigate(`/watch?video=${encodeURIComponent(videoUrl)}`);
+    if (!user) {
+      toast.error("ভিডিও দেখতে আগে লগইন করুন।");
+      navigate("/auth");
+      return;
     }
+
+    let videoUrl = episode.videoUrl;
+    if (episode.r2MovieId) {
+      const { data, error } = await supabase.functions.invoke("r2-customer-playback", {
+        body: { movieId: episode.r2MovieId, episodeId: episode.id },
+      });
+      if (error || !data || typeof data.url !== "string") {
+        if (episode.videoUrl) {
+          toast.message("R2 ভিডিও লিংক পাওয়া যায়নি; আগের ভিডিও লিংকটি খোলা হচ্ছে।");
+          videoUrl = episode.videoUrl;
+        } else {
+          let message = "ভিডিওর নিরাপদ লিংক তৈরি হয়নি।";
+          if (error && "context" in error && error.context instanceof Response) {
+            const detail = await error.context.clone().json().catch(() => null) as { error?: string } | null;
+            if (detail?.error) message = detail.error;
+          }
+          toast.error(message);
+          return;
+        }
+      } else videoUrl = data.url;
+    }
+    if (!videoUrl) return;
+    if (isPremium) window.open(videoUrl, "_blank", "noopener,noreferrer");
+    else navigate(`/watch?video=${encodeURIComponent(videoUrl)}`);
   };
 
   if (!series) {
@@ -106,7 +132,7 @@ const SeriesDetail = () => {
 
               <div className="flex gap-2 mt-3">
                 <button
-                  onClick={() => handleWatch(currentEp?.videoUrl, currentEp?.isPremium)}
+                  onClick={() => void handleWatch(currentEp)}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground font-semibold text-xs hover:brightness-110 transition-all"
                 >
                   <Play size={13} /> দেখুন
@@ -222,12 +248,12 @@ const SeriesDetail = () => {
                     </span>
                     <div className="flex gap-1.5 mt-2">
                       <button
-                        onClick={() => handleWatch(currentEp.videoUrl, currentEp.isPremium)}
+                        onClick={() => void handleWatch(currentEp)}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-[10px] font-semibold hover:brightness-110 transition-all"
                       >
-                        <Play size={10} /> {currentEp.videoUrl ? "Watch Now" : "ভিডিও নেই"}
+                        <Play size={10} /> {currentEp.videoUrl || currentEp.r2MovieId ? "Watch Now" : "ভিডিও নেই"}
                       </button>
-                      {!currentEp.isPremium && currentEp.videoUrl && (
+                      {!currentEp.isPremium && currentEp.videoUrl && !currentEp.r2MovieId && (
                         <a href={currentEp.videoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-secondary text-secondary-foreground text-[10px] font-semibold hover:bg-secondary/80 transition-all">
                           <Download size={10} /> ডাউনলোড
                         </a>

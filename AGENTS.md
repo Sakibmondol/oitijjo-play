@@ -4,3 +4,5 @@
 - Route Cloudflare R2 app access through authenticated Edge Functions using the linked connector, keeping provider credentials server-side and validating admin roles there.
 - Manage R2 bucket CORS through Cloudflare's R2 bucket API, merging existing rules before updates because S3-key CORS access may be denied and replacement can erase rules.
 - Verify the selected site's bucket CORS before issuing every R2 upload URL, including resumed multipart parts, so no upload path can bypass the user's allowlist.
+- Resolve customer R2 playback in a separate authenticated Edge Function that uses the subscription-checking database helper and returns only short-lived signed URLs, keeping credentials and object locations out of browser-facing data.
+- Keep admin media administration, payment reporting, and their sensitive records behind the dedicated admin-auth client and server-validated admin role; avoid granting customers access merely to simplify admin UI reads.

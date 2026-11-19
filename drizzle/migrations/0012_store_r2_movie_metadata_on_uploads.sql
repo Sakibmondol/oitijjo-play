@@ -1,0 +1,5 @@
+ALTER TABLE public.r2_upload_sessions
+  ADD COLUMN movie_title TEXT NOT NULL DEFAULT '',
+  ADD COLUMN movie_description TEXT NOT NULL DEFAULT '',
+  ADD COLUMN poster_url TEXT NOT NULL DEFAULT '',
+  ADD COLUMN is_premium BOOLEAN NOT NULL DEFAULT FALSE;

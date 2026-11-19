@@ -1,11 +1,13 @@
 # Roadmap
 
+- [x] Replace demo earnings figures with approved payments and active subscriptions; export the complete report as CSV and a print-ready PDF.
+
 - [x] Sweep all video upload surfaces and enforce the selected-site bucket permission check on legacy and multipart upload-link issuance; keep file-link fields and playback distinct from file uploads.
 - [x] Surface Cloudflare HTTP status and permission details in the CORS confirmation dialog and keep it open on failure.
 
-- [ ] Complete approved multi-R2 manager: dynamic connection CRUD/health, storage-specific uploads, multipart sessions/history, and safely isolated media records.
-- [ ] Connect uploaded R2 movies to the standalone movie catalog and the existing episode picker without changing old external video links.
-- [ ] Validate the new authenticated storage and playback flows, run relevant tests, and inspect preview build/runtime signals.
+- [x] Complete approved multi-R2 manager: dynamic connection CRUD/health, storage-specific multipart uploads, separate queues/history, and safe media records.
+- [x] Connect uploaded R2 movies to a customer movie catalog and existing episode picker without changing old external video links.
+- [x] Validate server-authorized customer playback, admin storage flows, relevant tests, and preview build/runtime signals.
 - [ ] Validate legacy single-R2 migration only if runtime credentials and provider access allow; do not move/delete existing objects automatically.
 
 - [x] Check the reported TypeScript error against current source; `src/lib/utils.ts` has six lines, so the cited line 8 error is not present here.

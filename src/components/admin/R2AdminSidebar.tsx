@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -20,6 +20,10 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { adminAuth } from "@/lib/admin-auth";
+import { Button } from "@/components/ui/button";
+
+type StorageNavItem = { id: string; storage_name: string; is_enabled: boolean; connection_status: string };
+const STORAGE_NAV_EVENT = "r2-storage-connections-updated";
 
 const sidebarItems = [
   { icon: LayoutDashboard, label: "ড্যাশবোর্ড", path: "/admin/dashboard" },
@@ -37,10 +41,27 @@ const sidebarItems = [
   { icon: Settings, label: "সেটিংস", path: "/admin/settings" },
 ];
 
-export function R2AdminSidebar({ children }: { children: React.ReactNode }) {
+export function R2AdminSidebar({ children, activeConnectionId }: { children: React.ReactNode; activeConnectionId?: string }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [storageItems, setStorageItems] = useState<StorageNavItem[]>([]);
   const location = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    let active = true;
+    const loadStorageItems = async () => {
+      const { data: { session } } = await adminAuth.auth.getSession();
+      if (!session?.access_token) return;
+      const { data, error } = await adminAuth.functions.invoke("r2-storage-manager", {
+        body: { action: "connection-nav" },
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      if (active && !error && data && Array.isArray(data.connections)) setStorageItems(data.connections as StorageNavItem[]);
+    };
+    void loadStorageItems();
+    window.addEventListener(STORAGE_NAV_EVENT, loadStorageItems);
+    return () => { active = false; window.removeEventListener(STORAGE_NAV_EVENT, loadStorageItems); };
+  }, [activeConnectionId]);
 
   const handleLogout = async () => {
     await adminAuth.auth.signOut();
@@ -52,7 +73,7 @@ export function R2AdminSidebar({ children }: { children: React.ReactNode }) {
       <aside className={`fixed inset-y-0 left-0 z-50 w-56 bg-card border-r border-border transform transition-transform duration-300 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0 lg:static`}>
         <div className="p-4 border-b border-border flex items-center justify-between">
           <Link to="/" className="font-display text-xl text-gradient">CINESTREAM</Link>
-          <button type="button" aria-label="মেনু বন্ধ করুন" onClick={() => setSidebarOpen(false)} className="lg:hidden text-muted-foreground"><X size={18} /></button>
+          <Button type="button" variant="ghost" size="icon" aria-label="মেনু বন্ধ করুন" onClick={() => setSidebarOpen(false)} className="lg:hidden text-muted-foreground"><X size={18} /></Button>
         </div>
         <nav className="p-2 space-y-0.5">
           {sidebarItems.map((item) => (
@@ -66,6 +87,21 @@ export function R2AdminSidebar({ children }: { children: React.ReactNode }) {
               {item.label}
             </Link>
           ))}
+          {storageItems.filter((item) => item.is_enabled).map((item) => {
+            const path = `/admin/storage/${item.id}`;
+            const selected = activeConnectionId === item.id || location.pathname === path;
+            return (
+              <Link
+                key={item.id}
+                to={path}
+                onClick={() => setSidebarOpen(false)}
+                className={`ml-4 flex min-w-0 items-center gap-2 border-l border-border px-3 py-2 text-[11px] font-medium transition-colors ${selected ? "text-primary" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}
+              >
+                <HardDrive size={13} className="shrink-0" />
+                <span className="truncate">{item.storage_name}</span>
+              </Link>
+            );
+          })}
         </nav>
         <div className="absolute bottom-3 left-2 right-2">
           <button type="button" onClick={handleLogout} className="flex items-center gap-2 w-full px-3 py-2.5 rounded-md text-xs font-medium text-destructive hover:bg-destructive/10 transition-colors">
@@ -76,7 +112,7 @@ export function R2AdminSidebar({ children }: { children: React.ReactNode }) {
       <main className="flex-1 min-w-0 lg:ml-0">
         <header className="sticky top-0 z-40 glass border-b border-border px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <button type="button" aria-label="মেনু খুলুন" onClick={() => setSidebarOpen(true)} className="lg:hidden text-foreground"><Menu size={20} /></button>
+            <Button type="button" variant="ghost" size="icon" aria-label="মেনু খুলুন" onClick={() => setSidebarOpen(true)} className="lg:hidden text-foreground"><Menu size={20} /></Button>
             <h2 className="font-display text-lg tracking-wide">R2 স্টোরেজ</h2>
           </div>
           <Link to="/admin/series" className="text-xs text-muted-foreground hover:text-foreground">সিরিজে ফিরুন</Link>

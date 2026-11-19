@@ -1,0 +1,2 @@
+GRANT SELECT (id, title, description, poster_url, file_size, file_type, upload_status, is_premium, uploaded_at, created_at, updated_at) ON public.r2_movies TO authenticated;
+GRANT ALL PRIVILEGES ON TABLE public.r2_movies TO service_role;
