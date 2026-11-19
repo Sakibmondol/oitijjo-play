@@ -8,7 +8,8 @@
 - [x] Complete approved multi-R2 manager: dynamic connection CRUD/health, storage-specific multipart uploads, separate queues/history, and safe media records.
 - [x] Connect uploaded R2 movies to a customer movie catalog and existing episode picker without changing old external video links.
 - [x] Validate server-authorized customer playback, admin storage flows, relevant tests, and preview build/runtime signals.
-- [ ] Validate legacy single-R2 migration only if runtime credentials and provider access allow; do not move/delete existing objects automatically.
+- [x] Import the legacy single-R2 settings into the new manager and verify its existing bucket files remain visible without moving or deleting objects.
+- [x] Add a secure admin action to import the existing single-R2 settings into the new storage list without moving or changing bucket files.
 
 - [x] Check the reported TypeScript error against current source; `src/lib/utils.ts` has six lines, so the cited line 8 error is not present here.
 - [x] Add the admin Cloudflare R2 movie-storage page, bucket usage display, video listing, and upload flow with the 20 GB display-only reference.

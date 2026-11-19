@@ -43,6 +43,7 @@ type Movie = {
 type PartUrl = { partNumber: number; start: number; end: number; url: string };
 type ApiResult = {
   connections?: Connection[]; connection?: Connection; sessions?: UploadSession[];
+  legacyStorageAvailable?: boolean; imported?: boolean;
   history?: HistoryRow[]; movies?: Movie[]; healthy?: boolean; health?: string;
   bucketUsageBytes?: number | null; bucketObjectCount?: number | null; lastCheckedAt?: string;
   partUrls?: PartUrl[]; uploadedParts?: Part[]; sessionId?: string; key?: string;
@@ -106,6 +107,7 @@ const AdminR2Storage = () => {
   const navigate = useNavigate();
   const { isAdmin, checking } = useAdminAuth();
   const [connections, setConnections] = useState<Connection[]>([]);
+  const [legacyStorageAvailable, setLegacyStorageAvailable] = useState(false);
   const [sessions, setSessions] = useState<UploadSession[]>([]);
   const [history, setHistory] = useState<HistoryRow[]>([]);
   const [movies, setMovies] = useState<Movie[]>([]);
@@ -140,6 +142,7 @@ const AdminR2Storage = () => {
       const data = await invokeManager({ action: "list-connections" });
       const available = data.connections ?? [];
       setConnections(available);
+      setLegacyStorageAvailable(data.legacyStorageAvailable === true);
       window.dispatchEvent(new Event(STORAGE_NAV_EVENT));
       setSessions(data.sessions ?? []);
       setHistory(data.history ?? []);
@@ -189,6 +192,18 @@ const AdminR2Storage = () => {
       setDraft(emptyDraft);
     } catch (error) { toast.error(error instanceof Error ? error.message : "R2 সংযোগ সংরক্ষণ করা যায়নি।"); }
     finally { setBusy(false); }
+  };
+
+  const importLegacyStorage = async () => {
+    setBusy(true);
+    try {
+      const result = await invokeManager({ action: "import-legacy-connection" });
+      setLegacyStorageAvailable(false);
+      toast.success(result.imported === false ? "পুরোনো R2 আগে থেকেই তালিকায় আছে।" : "আগের R2 স্টোরেজ তালিকায় যোগ হয়েছে; আগের ফাইল অপরিবর্তিত আছে।");
+      await loadAll(result.id);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "আগের R2 স্টোরেজ আনা যায়নি।");
+    } finally { setBusy(false); }
   };
 
   const editConnection = (connection: Connection) => {
@@ -355,6 +370,13 @@ const AdminR2Storage = () => {
             <Button type="button" size="sm" onClick={() => { setDraft(emptyDraft); setConnectionDialog(true); }}><Plus size={15} /> R2 যোগ করুন</Button>
           </div>
         </header>
+
+        {legacyStorageAvailable && (
+          <section className="flex flex-col gap-3 border-l-2 border-primary bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0"><h2 className="text-sm font-semibold">আগের R2 স্টোরেজ পাওয়া গেছে</h2><p className="mt-1 text-xs text-muted-foreground">পুরোনো R2 সেটিংস নতুন তালিকায় যোগ হবে। bucket বা ভিডিও ফাইল সরানো, মুছে ফেলা বা পরিবর্তন করা হবে না।</p></div>
+            <Button type="button" size="sm" className="shrink-0" onClick={() => void importLegacyStorage()} disabled={busy}><HardDrive size={14} /> আগের R2 তালিকায় আনুন</Button>
+          </section>
+        )}
 
         {connections.length === 0 ? (
           <div className="grid min-h-64 place-items-center border-y border-border py-12 text-center">

@@ -102,6 +102,17 @@ async function decryptCredentials(payload: string): Promise<Credentials> {
   return { accessKeyId: parsed.accessKeyId, secretAccessKey: parsed.secretAccessKey };
 }
 
+function getLegacyR2Configuration() {
+  const accountId = Deno.env.get("CLOUDFLARE_R2_ACCOUNT_ID")?.trim() ?? "";
+  const bucketName = Deno.env.get("CLOUDFLARE_R2_BUCKET")?.trim() ?? "";
+  const accessKeyId = Deno.env.get("CLOUDFLARE_R2_ACCESS_KEY_ID")?.trim() ?? "";
+  const secretAccessKey = Deno.env.get("CLOUDFLARE_R2_SECRET_ACCESS_KEY")?.trim() ?? "";
+  if (!accountId || !bucketName || !accessKeyId || !secretAccessKey) return null;
+  if (!/^[a-f0-9]{32}$/i.test(accountId)) throw new HttpError("পুরোনো R2 Account ID-এর সেটিংস সঠিক নয়।", 400);
+  if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucketName)) throw new HttpError("পুরোনো R2 bucket-এর সেটিংস সঠিক নয়।", 400);
+  return { accountId, bucketName, accessKeyId, secretAccessKey, endpointUrl: `https://${accountId}.r2.cloudflarestorage.com` };
+}
+
 const objectUrl = (connection: Pick<Connection, "endpoint_url" | "bucket_name">, key?: string) => {
   const base = `${connection.endpoint_url.replace(/\/$/, "")}/${encodeURIComponent(connection.bucket_name)}`;
   return key ? `${base}/${key.split("/").map(encodeURIComponent).join("/")}` : base;
@@ -451,6 +462,7 @@ Deno.serve(async (request) => {
         .select("id,storage_name,account_id,bucket_name,endpoint_url,is_enabled,priority,connection_status,last_tested_at,usage_bytes,object_count,usage_checked_at,created_at,updated_at,archived_at")
         .order("priority", { ascending: false }).order("created_at", { ascending: true });
       if (error) throw error;
+      const legacy = getLegacyR2Configuration();
       const connections = (data ?? []).filter((entry) => !entry.archived_at).map((entry) => ({
         ...entry,
         s3Configured: Boolean(Deno.env.get(ENCRYPTION_KEY_NAME)),
@@ -461,7 +473,30 @@ Deno.serve(async (request) => {
       if (historyError) throw historyError;
       const { data: movies, error: moviesError } = await serverClient.rpc("r2_list_movies_admin_server", { _connection_id: null });
       if (moviesError) throw moviesError;
-      return json({ connections, sessions: sessions ?? [], history: history ?? [], movies: (movies ?? []) as MovieRow[] });
+      const legacyStorageAvailable = Boolean(legacy && !(data ?? []).some((entry) => entry.account_id === legacy.accountId && entry.bucket_name === legacy.bucketName));
+      return json({ connections, legacyStorageAvailable, sessions: sessions ?? [], history: history ?? [], movies: (movies ?? []) as MovieRow[] });
+    }
+
+    if (action === "import-legacy-connection") {
+      const legacy = getLegacyR2Configuration();
+      if (!legacy) throw new HttpError("পুরোনো R2-এর সম্পূর্ণ সেটিংস পাওয়া যায়নি।", 404);
+      const { data: existing, error: lookupError } = await serverClient.from("r2_storage_connections")
+        .select("id").eq("account_id", legacy.accountId).eq("bucket_name", legacy.bucketName).limit(1).maybeSingle();
+      if (lookupError) throw new HttpError("আগের R2 সংযোগ যাচাই করা যায়নি।", 500);
+      if (existing) return json({ id: existing.id, imported: false });
+      const encrypted = await encryptCredentials({ accessKeyId: legacy.accessKeyId, secretAccessKey: legacy.secretAccessKey });
+      const { data: savedId, error: saveError } = await serverClient.rpc("r2_save_connection_server", {
+        _id: null,
+        _storage_name: `পুরোনো R2 · ${legacy.bucketName}`,
+        _account_id: legacy.accountId,
+        _bucket_name: legacy.bucketName,
+        _endpoint_url: legacy.endpointUrl,
+        _encrypted_credentials: encrypted,
+        _is_enabled: true,
+        _priority: 0,
+      });
+      if (saveError || !savedId) throw new HttpError(saveError?.message || "আগের R2 সংযোগ তালিকায় আনা যায়নি।", 500);
+      return json({ id: savedId, imported: true });
     }
 
     if (action === "save-connection") {
