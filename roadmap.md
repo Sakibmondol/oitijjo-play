@@ -1,5 +1,8 @@
 # Roadmap
 
+- [ ] Show all authenticated R2 catalog movies on the customer home page and verify the current catalog renders there.
+- [ ] Verify the admin R2 movie list in its isolated admin session; that session is not available in this preview check.
+
 - [x] Fix R2 movie visibility after upload with a safe customer catalog response and immediate live updates; update the episode picker to use the same safe read path.
 - [x] Add admin movie editing, secure preview, and confirmed permanent deletion of both the catalog record and its R2 object (user confirmed).
 
