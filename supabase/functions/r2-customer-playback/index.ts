@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders as supabaseCorsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { AwsClient } from "npm:aws4fetch@1.0.20";
+import { toCustomerMovie } from "../_shared/r2-customer-catalog.ts";
 
 const corsHeaders = {
   ...supabaseCorsHeaders,
@@ -37,9 +38,14 @@ Deno.serve(async (request) => {
   const authorization = request.headers.get("Authorization") ?? "";
   const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
   const url = Deno.env.get("SUPABASE_URL");
-  const anon = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!token || !url || !anon || !serviceKey) return json({ error: "লগইন সেশন যাচাই করা যায়নি।" }, 401);
+  if (!url || !serviceKey) return json({ error: "মুভির তালিকা বা ভিডিও যাচাই করা যাচ্ছে না।" }, 500);
+
+  let body: unknown;
+  try { body = await request.json(); } catch { return json({ error: "অনুরোধের তথ্য পড়া যায়নি।" }, 400); }
+  if (!isRecord(body)) return json({ error: "অনুরোধের তথ্য সঠিক নয়।" }, 400);
+  const anon = Deno.env.get("SUPABASE_ANON_KEY");
+  if (!token || !anon) return json({ error: "লগইন সেশন যাচাই করা যায়নি।" }, 401);
 
   const authClient = createClient(url, anon, {
     global: { headers: { Authorization: `Bearer ${token}` } },
@@ -48,10 +54,21 @@ Deno.serve(async (request) => {
   const { data: { user }, error: authError } = await authClient.auth.getUser(token);
   if (authError || !user) return json({ error: "ভিডিও দেখতে প্রথমে লগইন করুন।" }, 401);
 
-  let body: unknown;
-  try { body = await request.json(); } catch { return json({ error: "অনুরোধের তথ্য পড়া যায়নি।" }, 400); }
+  if (body.action === "list-movies") {
+    const serverClient = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error } = await serverClient.from("r2_movies")
+      .select("id,title,description,poster_url,file_size,is_premium,uploaded_at")
+      .eq("upload_status", "uploaded")
+      .order("uploaded_at", { ascending: false });
+    if (error) {
+      console.error("Customer movie catalog could not be loaded:", error.message);
+      return json({ error: "মুভির তালিকা আনা যায়নি।" }, 500);
+    }
+    return json({ movies: (data ?? []).map((movie) => toCustomerMovie(movie as Record<string, unknown>)) });
+  }
+
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  if (!isRecord(body) || typeof body.movieId !== "string" || !uuidPattern.test(body.movieId)) {
+  if (typeof body.movieId !== "string" || !uuidPattern.test(body.movieId)) {
     return json({ error: "ভিডিওর তথ্য সঠিক নয়।" }, 400);
   }
   if (body.episodeId !== undefined && body.episodeId !== null && (typeof body.episodeId !== "string" || !uuidPattern.test(body.episodeId))) {

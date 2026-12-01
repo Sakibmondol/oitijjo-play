@@ -660,6 +660,66 @@ Deno.serve(async (request) => {
       return json({ movie, imported: true });
     }
 
+    if (action === "update-movie-catalog") {
+      const movieId = text(body.movieId, "Movie ID", 64);
+      const { data: existing, error: lookupError } = await serverClient.from("r2_movies")
+        .select("id,object_key,upload_status").eq("id", movieId).maybeSingle();
+      if (lookupError) throw new HttpError("মুভির তথ্য যাচাই করা যায়নি।", 500);
+      if (!existing || existing.upload_status !== "uploaded") throw new HttpError("সক্রিয় catalog মুভিটি পাওয়া যায়নি।", 404);
+      const input = { key: existing.object_key, title: body.title, description: body.description, posterUrl: body.posterUrl, isPremium: body.isPremium };
+      const validationError = validateExistingMovieInput(input);
+      if (validationError) throw new HttpError(validationError, 400);
+      const { data: updated, error: updateError } = await serverClient.from("r2_movies").update({
+        title: (input.title as string).trim(),
+        description: input.description as string,
+        poster_url: (input.posterUrl as string).trim(),
+        is_premium: input.isPremium as boolean,
+        updated_at: new Date().toISOString(),
+      }).eq("id", movieId).eq("upload_status", "uploaded").select("id").maybeSingle();
+      if (updateError || !updated) throw new HttpError(updateError?.message || "মুভির তথ্য আপডেট করা যায়নি।", 500);
+      return json({ updated: true });
+    }
+
+    if (action === "movie-preview-url") {
+      const movieId = text(body.movieId, "Movie ID", 64);
+      const { data: movie, error: movieError } = await serverClient.from("r2_movies")
+        .select("title,description,poster_url,is_premium,storage_connection_id,bucket_name,object_key,upload_status")
+        .eq("id", movieId).maybeSingle();
+      if (movieError || !movie || movie.upload_status !== "uploaded") throw new HttpError("সক্রিয় মুভিটি পাওয়া যায়নি।", 404);
+      const keyError = validateExistingMovieInput({ key: movie.object_key, title: movie.title, description: movie.description, posterUrl: movie.poster_url, isPremium: movie.is_premium });
+      if (keyError) throw new HttpError("ভিডিওর সংরক্ষিত file path যাচাই করা যায়নি।", 409);
+      const connection = await getRuntimeContext(client, movie.storage_connection_id, serverClient);
+      const previewUrl = new URL(objectUrl(connection, movie.object_key));
+      previewUrl.searchParams.set("X-Amz-Expires", "900");
+      const signed = await clientFor(connection).sign(new Request(previewUrl), { aws: { signQuery: true } });
+      return json({ url: signed.url, expiresIn: 900 });
+    }
+
+    if (action === "delete-movie-catalog") {
+      if (body.confirm !== true) throw new HttpError("ভিডিও ও R2 ফাইল মুছতে নিশ্চিতকরণ লাগবে।", 400);
+      const movieId = text(body.movieId, "Movie ID", 64);
+      const { data: movie, error: movieError } = await serverClient.from("r2_movies")
+        .select("id,title,description,poster_url,is_premium,storage_connection_id,bucket_name,object_key,upload_status")
+        .eq("id", movieId).maybeSingle();
+      if (movieError || !movie || movie.upload_status !== "uploaded") throw new HttpError("সক্রিয় catalog মুভিটি পাওয়া যায়নি।", 404);
+      const { data: linkedEpisode, error: episodeError } = await serverClient.from("episodes")
+        .select("id").eq("r2_movie_id", movieId).limit(1).maybeSingle();
+      if (episodeError) throw new HttpError("মুভিটি কোনো পর্বে যুক্ত আছে কি না যাচাই করা যায়নি; কিছুই মুছিনি।", 500);
+      if (linkedEpisode) throw new HttpError("এই মুভিটি একটি সিরিজের পর্বে যুক্ত আছে। আগে পর্ব থেকে R2 মুভির লিংক সরান; কোনো ফাইল বা তথ্য মুছিনি।", 409);
+      const keyError = validateExistingMovieInput({ key: movie.object_key, title: movie.title, description: movie.description, posterUrl: movie.poster_url, isPremium: movie.is_premium });
+      if (keyError) throw new HttpError("ভিডিওর সংরক্ষিত file path যাচাই করা যায়নি; কিছুই মুছিনি।", 409);
+      const connection = await getRuntimeContext(client, movie.storage_connection_id, serverClient);
+      const objectResponse = await clientFor(connection).fetch(objectUrl(connection, movie.object_key), { method: "DELETE" });
+      const objectDetails = await objectResponse.text().catch(() => "");
+      if (!objectResponse.ok && objectResponse.status !== 404) {
+        throw new HttpError(`R2 ভিডিও মুছতে পারেনি [${objectResponse.status}]: ${objectDetails.slice(0, 250)}`, objectResponse.status);
+      }
+      const { data: removed, error: deleteError } = await serverClient.from("r2_movies")
+        .delete().eq("id", movieId).eq("upload_status", "uploaded").select("id").maybeSingle();
+      if (deleteError || !removed) throw new HttpError("R2 ফাইল মুছে গেছে, কিন্তু catalog রেকর্ড সরেনি। একই মুছার কাজ আবার চেষ্টা করুন; file না থাকলেও রেকর্ড সরানো যাবে।", 500);
+      return json({ deleted: true, objectAlreadyMissing: objectResponse.status === 404 });
+    }
+
     if (action === "test-connection") {
       const id = text(body.connectionId, "Storage ID", 64);
       return json(await startConnectionTest(client, serverClient, id));

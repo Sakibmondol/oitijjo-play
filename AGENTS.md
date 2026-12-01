@@ -7,3 +7,4 @@
 - Resolve customer R2 playback in a separate authenticated Edge Function that uses the subscription-checking database helper and returns only short-lived signed URLs, keeping credentials and object locations out of browser-facing data.
 - Keep admin media administration, payment reporting, and their sensitive records behind the dedicated admin-auth client and server-validated admin role; avoid granting customers access merely to simplify admin UI reads.
 - Keep existing-object R2 catalog imports inside the authenticated storage manager, verifying the object exists before saving customer-visible metadata so bucket inventory alone never exposes a playable movie.
+- Serve customer R2 movie listings through a narrow server projection and signal catalog changes with private, data-free Realtime broadcasts; keep R2 object locations out of customer responses.

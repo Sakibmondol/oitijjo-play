@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Activity, Archive, ChevronRight, CloudUpload, FileVideo2, HardDrive, LoaderCircle, Pencil, Plus, RefreshCw, ShieldAlert, Upload, X } from "lucide-react";
+import { Activity, Archive, ChevronRight, CloudUpload, ExternalLink, FileVideo2, HardDrive, LoaderCircle, Pencil, Plus, RefreshCw, ShieldAlert, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { R2AdminSidebar } from "@/components/admin/R2AdminSidebar";
@@ -53,6 +53,7 @@ type ApiResult = {
   completed?: boolean; archived?: boolean; movieCount?: number; files?: BucketFile[];
   isTruncated?: boolean; metricsError?: { status?: number; details?: string }; corsError?: { status?: number; details?: string };
   error?: string; details?: string; status?: number; requiredPermission?: string;
+  url?: string; expiresIn?: number;
 };
 
 const FUNCTION_NAME = "r2-storage-manager";
@@ -123,6 +124,10 @@ const AdminR2Storage = () => {
   const [catalogDescription, setCatalogDescription] = useState("");
   const [catalogPosterUrl, setCatalogPosterUrl] = useState("");
   const [catalogPremium, setCatalogPremium] = useState(false);
+  const [editingMovie, setEditingMovie] = useState<Movie | null>(null);
+  const [movieDraft, setMovieDraft] = useState({ title: "", description: "", posterUrl: "", isPremium: false });
+  const [deleteMovieTarget, setDeleteMovieTarget] = useState<Movie | null>(null);
+  const [openingMovieId, setOpeningMovieId] = useState<string | null>(null);
   const [corsDialog, setCorsDialog] = useState(false);
   const [archiveConnection, setArchiveConnection] = useState<Connection | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -176,7 +181,7 @@ const AdminR2Storage = () => {
   const selectedConnection = useMemo(() => connections.find((connection) => connection.id === activeId) ?? null, [connections, activeId]);
   const connectionSessions = useMemo(() => sessions.filter((session) => session.storage_connection_id === activeId), [sessions, activeId]);
   const connectionHistory = useMemo(() => history.filter((entry) => entry.storage_connection_id === activeId), [history, activeId]);
-  const connectionMovies = useMemo(() => movies.filter((movie) => movie.storage_connection_id === activeId), [movies, activeId]);
+  const connectionMovies = useMemo(() => movies.filter((movie) => movie.storage_connection_id === activeId && movie.upload_status === "uploaded"), [movies, activeId]);
   const usedBytes = overview?.bucketUsageBytes ?? selectedConnection?.usage_bytes ?? null;
   const remainingBytes = usedBytes === null ? null : getR2ReferenceRemainingBytes(usedBytes);
   const usedPercent = usedBytes === null ? 0 : Math.min(100, usedBytes / R2_REFERENCE_STORAGE_BYTES * 100);
@@ -238,6 +243,53 @@ const AdminR2Storage = () => {
       await loadAll(activeId);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "ভিডিওটি catalog-এ যোগ করা যায়নি।");
+    } finally { setBusy(false); }
+  };
+
+  const openMovieEditor = (movie: Movie) => {
+    setEditingMovie(movie);
+    setMovieDraft({ title: movie.title, description: movie.description, posterUrl: movie.poster_url, isPremium: movie.is_premium });
+  };
+
+  const saveMovieDetails = async () => {
+    if (!editingMovie) return;
+    setBusy(true);
+    try {
+      await invokeManager({ action: "update-movie-catalog", movieId: editingMovie.id, ...movieDraft });
+      setEditingMovie(null);
+      toast.success("মুভির তথ্য আপডেট হয়েছে।");
+      await loadAll(activeId);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "মুভির তথ্য আপডেট করা যায়নি।");
+    } finally { setBusy(false); }
+  };
+
+  const openMoviePreview = async (movie: Movie) => {
+    const previewTab = window.open("about:blank", "_blank");
+    if (previewTab) previewTab.opener = null;
+    setOpeningMovieId(movie.id);
+    try {
+      const result = await invokeManager({ action: "movie-preview-url", movieId: movie.id });
+      if (!result.url) throw new Error("ভিডিওর অস্থায়ী লিংক তৈরি হয়নি।");
+      if (previewTab) previewTab.location.replace(result.url);
+      else window.location.assign(result.url);
+    } catch (error) {
+      previewTab?.close();
+      toast.error(error instanceof Error ? error.message : "ভিডিও খোলা যায়নি।");
+    } finally { setOpeningMovieId(null); }
+  };
+
+  const deleteCatalogMovie = async () => {
+    if (!deleteMovieTarget) return;
+    setBusy(true);
+    try {
+      await invokeManager({ action: "delete-movie-catalog", movieId: deleteMovieTarget.id, confirm: true });
+      setDeleteMovieTarget(null);
+      toast.success("মুভি ও R2-র মূল ভিডিও স্থায়ীভাবে মুছে গেছে।");
+      await loadAll(activeId);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "মুভি মুছে ফেলা যায়নি।");
+      await loadAll(activeId);
     } finally { setBusy(false); }
   };
 
@@ -474,7 +526,7 @@ const AdminR2Storage = () => {
                     <header className="flex items-center justify-between gap-3"><div><h3 className="font-display text-xl">আপলোড করা ভিডিও</h3><p className="text-xs text-muted-foreground">{connectionMovies.length.toLocaleString("bn-BD")}টি ক্যাটালগ ভিডিও · {overview.files?.length ?? 0}টি সাম্প্রতিক bucket file</p></div><FileVideo2 className="text-muted-foreground" size={18} /></header>
                     {overview.filesError && <p role="alert" className="border-l-2 border-destructive p-3 text-xs text-destructive">{overview.filesError.details ?? "R2 object list পাওয়া যায়নি। S3 key-তে List/Get permission পরীক্ষা করুন।"}</p>}
                     {overview.isTruncated && <p className="text-[10px] text-muted-foreground">এই bucket-এ আরও ফাইল আছে; এখানে সাম্প্রতিক ১,০০০টির হিসাব দেখা যাচ্ছে।</p>}
-                    {connectionMovies.length ? <div className="divide-y divide-border border-y border-border">{connectionMovies.map((movie) => <div key={movie.id} className="flex items-center justify-between gap-3 py-3"><div className="flex min-w-0 items-center gap-3">{movie.poster_url ? <img src={movie.poster_url} alt="" className="h-12 w-9 shrink-0 object-cover" /> : <span className="grid h-12 w-9 shrink-0 place-items-center bg-secondary text-muted-foreground"><FileVideo2 size={17} /></span>}<div className="min-w-0"><p className="truncate text-sm font-medium">{movie.title}{movie.is_premium ? " · VIP" : ""}</p><p className="text-[10px] text-muted-foreground">{formatR2Bytes(movie.file_size)} · {new Date(movie.uploaded_at).toLocaleDateString("bn-BD")}</p></div></div><Badge variant="outline">মুভি</Badge></div>)}</div> : <div className="grid min-h-32 place-items-center border-y border-border text-center text-sm text-muted-foreground">এখনো এই storage-তে ক্যাটালগ ভিডিও নেই।</div>}
+                    {connectionMovies.length ? <div className="divide-y divide-border border-y border-border">{connectionMovies.map((movie) => <div key={movie.id} className="flex min-w-0 items-center justify-between gap-2 py-3"><div className="flex min-w-0 items-center gap-3">{movie.poster_url ? <img src={movie.poster_url} alt="" className="h-12 w-9 shrink-0 object-cover" /> : <span className="grid h-12 w-9 shrink-0 place-items-center bg-secondary text-muted-foreground"><FileVideo2 size={17} /></span>}<div className="min-w-0"><p className="truncate text-sm font-medium">{movie.title}{movie.is_premium ? " · VIP" : ""}</p><p className="text-[10px] text-muted-foreground">{formatR2Bytes(movie.file_size)} · {new Date(movie.uploaded_at).toLocaleDateString("bn-BD")}</p></div></div><div className="flex shrink-0 items-center gap-1"><Badge variant="outline">মুভি</Badge><Button type="button" variant="ghost" size="icon" className="h-8 w-8" title="ভিডিও দেখুন" aria-label={`${movie.title} ভিডিও দেখুন`} onClick={() => void openMoviePreview(movie)} disabled={openingMovieId === movie.id}><ExternalLink size={14} /></Button><Button type="button" variant="ghost" size="icon" className="h-8 w-8" title="মুভির তথ্য সম্পাদনা" aria-label={`${movie.title} সম্পাদনা`} onClick={() => openMovieEditor(movie)} disabled={busy}><Pencil size={14} /></Button><Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive" title="ভিডিও মুছুন" aria-label={`${movie.title} মুছুন`} onClick={() => setDeleteMovieTarget(movie)} disabled={busy}><Trash2 size={14} /></Button></div></div>)}</div> : <div className="grid min-h-32 place-items-center border-y border-border text-center text-sm text-muted-foreground">এখনো এই storage-তে ক্যাটালগ ভিডিও নেই।</div>}
                     {overview.files?.length ? <details className="border-b border-border py-3"><summary className="cursor-pointer text-xs text-muted-foreground">R2 bucket-এর সাম্প্রতিক file list</summary><div className="mt-2 divide-y divide-border">{overview.files.map((file) => {
                       const catalogMovie = connectionMovies.find((movie) => movie.object_key === file.key);
                       return <div key={file.key} className="flex min-w-0 items-center justify-between gap-3 py-2"><span className="min-w-0 truncate text-xs" title={file.key}>{file.key.split("/").pop()} {catalogMovie ? <span className="text-muted-foreground">· {catalogMovie.title}</span> : null}</span><span className="flex shrink-0 items-center gap-2"><span className="text-[10px] text-muted-foreground">{formatR2Bytes(file.size)}</span>{catalogMovie ? <Badge variant="secondary">Catalog-এ আছে</Badge> : <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-[10px]" onClick={() => openCatalogImport(file)}>মুভি হিসেবে যোগ</Button>}</span></div>;
@@ -543,6 +595,19 @@ const AdminR2Storage = () => {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={Boolean(editingMovie)} onOpenChange={(open) => { if (!open && !busy) setEditingMovie(null); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader><DialogTitle>মুভির তথ্য সম্পাদনা</DialogTitle><DialogDescription>শিরোনাম, বর্ণনা, poster ও VIP অবস্থা বদলান। ভিডিও ফাইলটি সরানো হবে না।</DialogDescription></DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1"><label htmlFor="edit-movie-title" className="text-xs">মুভির নাম</label><Input id="edit-movie-title" value={movieDraft.title} onChange={(event) => setMovieDraft({ ...movieDraft, title: event.target.value })} maxLength={255} /></div>
+            <div className="space-y-1"><label htmlFor="edit-movie-description" className="text-xs">বর্ণনা</label><Textarea id="edit-movie-description" value={movieDraft.description} onChange={(event) => setMovieDraft({ ...movieDraft, description: event.target.value })} maxLength={5000} rows={3} /></div>
+            <div className="space-y-1"><label htmlFor="edit-movie-poster" className="text-xs">Poster URL</label><Input id="edit-movie-poster" type="url" value={movieDraft.posterUrl} onChange={(event) => setMovieDraft({ ...movieDraft, posterUrl: event.target.value })} maxLength={2048} placeholder="https://…" /></div>
+            <label className="flex items-center justify-between gap-3 text-xs"><span>VIP ভিডিও</span><Switch checked={movieDraft.isPremium} onCheckedChange={(checked) => setMovieDraft({ ...movieDraft, isPremium: checked })} /></label>
+          </div>
+          <DialogFooter><Button type="button" variant="outline" onClick={() => setEditingMovie(null)} disabled={busy}>বাতিল</Button><Button type="button" onClick={() => void saveMovieDetails()} disabled={busy || !movieDraft.title.trim()}>{busy && <LoaderCircle className="animate-spin" />} পরিবর্তন সংরক্ষণ</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={Boolean(catalogFile)} onOpenChange={(open) => { if (!open && !busy) setCatalogFile(null); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader><DialogTitle>আগের ভিডিও মুভি তালিকায় যোগ করুন</DialogTitle><DialogDescription>ভিডিও ফাইলটি একই R2 bucket-এ থাকবে; শুধু মুভির তথ্য যোগ হবে।</DialogDescription></DialogHeader>
@@ -556,6 +621,10 @@ const AdminR2Storage = () => {
           <DialogFooter><Button type="button" variant="outline" onClick={() => setCatalogFile(null)} disabled={busy}>বাতিল</Button><Button type="button" onClick={() => void addExistingFileToCatalog()} disabled={busy || !catalogTitle.trim()}>{busy && <LoaderCircle className="animate-spin" />} মুভি তালিকায় যোগ করুন</Button></DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={Boolean(deleteMovieTarget)} onOpenChange={(open) => { if (!open && !busy) setDeleteMovieTarget(null); }}>
+        <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>মুভি ও ভিডিও ফাইল স্থায়ীভাবে মুছবেন?</AlertDialogTitle><AlertDialogDescription>“{deleteMovieTarget?.title}” মুভির তালিকা এবং R2-র মূল ভিডিও দুটোই স্থায়ীভাবে মুছে যাবে; ফিরিয়ে আনা যাবে না। কোনো সিরিজের পর্বে যুক্ত থাকলে মুছা বন্ধ হবে। Upload history রেকর্ড অক্ষত থাকবে।</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={busy}>বাতিল</AlertDialogCancel><Button type="button" variant="destructive" onClick={() => void deleteCatalogMovie()} disabled={busy}>{busy && <LoaderCircle className="animate-spin" />} স্থায়ীভাবে মুছুন</Button></AlertDialogFooter></AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={corsDialog} onOpenChange={setCorsDialog}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>এই সাইটের upload permission যোগ করবেন?</AlertDialogTitle><AlertDialogDescription>নির্বাচিত bucket-এ কেবল এই সাইটের PUT/GET/HEAD CORS নিয়ম যোগ হবে। আগের নিয়মগুলো রেখে দেওয়া হবে। R2 storage ও request চার্জ হতে পারে।</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={busy}>এখন নয়</AlertDialogCancel><AlertDialogAction asChild><Button type="button" onClick={(event) => { event.preventDefault(); void configureCors(); }} disabled={busy}>{busy && <LoaderCircle className="animate-spin" />} নিশ্চিত করে যোগ করুন</Button></AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
 

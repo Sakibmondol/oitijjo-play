@@ -134,6 +134,20 @@
       "when": 1795067835698,
       "tag": "0018_restore_safe_signed_in_movie_listing",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796093527708,
+      "tag": "0019_broadcast_r2_movie_catalog_updates",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796093591956,
+      "tag": "0020_restrict_movie_catalog_notices_to_signed_in_users",
+      "breakpoints": true
     }
   ]
 }

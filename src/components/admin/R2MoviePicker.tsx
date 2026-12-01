@@ -14,10 +14,10 @@ export function R2MoviePicker({ value, onChange }: { value: string; onChange: (m
     let active = true;
     const loadMovies = async () => {
       try {
-        const { data, error: queryError } = await adminAuth.from("r2_movies").select("id,title,description,poster_url,is_premium").eq("upload_status", "uploaded").order("title");
+        const { data, error: queryError } = await adminAuth.functions.invoke("r2-customer-playback", { body: { action: "list-movies" } });
         if (!active) return;
         if (queryError) setError(true);
-        else setMovies((data ?? []) as MovieOption[]);
+        else setMovies(Array.isArray(data?.movies) ? data.movies as MovieOption[] : []);
       } catch {
         if (active) setError(true);
       } finally {
