@@ -16,6 +16,12 @@ export type ExistingMovieInput = {
   isPremium: unknown;
 };
 
+export function createMultipartInitiationUrl(objectUrl: string): URL {
+  const url = new URL(objectUrl);
+  url.searchParams.set("uploads", "");
+  return url;
+}
+
 export function validateExistingMovieInput(input: ExistingMovieInput): string | null {
   if (typeof input.key !== "string" || input.key.length > 1024 || !input.key.startsWith("videos/")
     || input.key.includes("\\") || input.key.split("/").some((part) => part === ".." || part === ".")) {

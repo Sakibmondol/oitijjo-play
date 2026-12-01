@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders as supabaseCorsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { AwsClient } from "npm:aws4fetch@1.0.20";
 import { allowsR2Upload, appendR2UploadOrigin, type R2CorsRule } from "../_shared/r2-cors.ts";
-import { getExistingVideoContentType, validateExistingMovieInput } from "./r2-catalog.ts";
+import { createMultipartInitiationUrl, getExistingVideoContentType, validateExistingMovieInput } from "./r2-catalog.ts";
 
 const ENCRYPTION_KEY_NAME = "R2_CREDENTIALS_ENCRYPTION_KEY";
 const CLOUDFLARE_API_BASE = "https://connector-gateway.lovable.dev/cloudflare/client/v4";
@@ -392,7 +392,8 @@ async function startMultipart(client: ReturnType<typeof createClient>, userId: s
   const baseName = fileName.replace(/\.[^.]*$/, "").normalize("NFKD").replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "movie";
   const key = `videos/${Date.now()}-${crypto.randomUUID()}-${baseName}.${safeExtension}`;
   const signedClient = clientFor(connection);
-  const initiateResponse = await signedClient.fetch(objectUrl(connection, key), { method: "POST", headers: { "Content-Type": contentType || "application/octet-stream" } });
+  const initiateUrl = createMultipartInitiationUrl(objectUrl(connection, key));
+  const initiateResponse = await signedClient.fetch(initiateUrl.toString(), { method: "POST", headers: { "Content-Type": contentType || "application/octet-stream" } });
   const initiateXml = await initiateResponse.text();
   if (!initiateResponse.ok) throw new HttpError(`Multipart upload could not start [${initiateResponse.status}]: ${initiateXml}`, initiateResponse.status);
   const uploadId = xmlValue(initiateXml, "UploadId");
