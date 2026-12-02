@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Activity, Archive, ChevronRight, CloudUpload, ExternalLink, FileVideo2, HardDrive, LoaderCircle, Pencil, Plus, RefreshCw, ShieldAlert, Trash2, Upload, X } from "lucide-react";
+import { Activity, Archive, ChevronRight, CloudUpload, ExternalLink, FileVideo2, HardDrive, KeyRound, LoaderCircle, Pencil, Plus, RefreshCw, ShieldAlert, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { R2AdminSidebar } from "@/components/admin/R2AdminSidebar";
@@ -496,6 +496,7 @@ const AdminR2Storage = () => {
                       <Switch aria-label={`${connection.storage_name} ${connection.is_enabled ? "বন্ধ" : "চালু"} করুন`} checked={connection.is_enabled} onCheckedChange={(checked) => void toggleConnection(connection, checked)} />
                     </div>
                   </div>
+                  <Button type="button" variant={connection.hasCloudflareApiToken ? "outline" : "default"} size="sm" className="mt-2 w-full" onClick={() => editConnection(connection)}><KeyRound size={14} /> {connection.hasCloudflareApiToken ? "API Token বসানো আছে · বদলান" : "Cloudflare API Token বসান"}</Button>
                 </article>
               ))}
             </section>
