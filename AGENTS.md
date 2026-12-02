@@ -1,11 +1,12 @@
 # Project architecture rules
 
 - Keep Lovable AI prompts, gateway requests, and API credentials inside authenticated Edge Functions; validate admin roles server-side so clients cannot forge authorization.
-- Route Cloudflare R2 app access through authenticated Edge Functions using server-linked connector slots selected per storage; keep provider tokens out of app records and browsers, and validate admin roles server-side.
+- Route Cloudflare R2 app access through authenticated Edge Functions using a per-storage Cloudflare API token (admin-entered, verified against the bucket, stored only inside the AES-encrypted credentials, never returned) or else a server-linked connector slot; tokens never reach browsers, and admin roles are validated server-side.
 - Manage R2 bucket CORS through Cloudflare's R2 bucket API, merging existing rules before updates because S3-key CORS access may be denied and replacement can erase rules.
 - Verify the selected site's bucket CORS before issuing every R2 upload URL, including resumed multipart parts, so no upload path can bypass the user's allowlist.
 - Resolve customer R2 playback in a separate authenticated Edge Function that uses the subscription-checking database helper and returns only short-lived signed URLs, keeping credentials and object locations out of browser-facing data.
 - Keep admin media administration, payment reporting, and their sensitive records behind the dedicated admin-auth client and server-validated admin role; avoid granting customers access merely to simplify admin UI reads.
 - Keep existing-object R2 catalog imports inside the authenticated storage manager, verifying the object exists before saving customer-visible metadata so bucket inventory alone never exposes a playable movie.
 - Serve customer R2 movie listings through a narrow server projection and signal catalog changes with private, data-free Realtime broadcasts; keep R2 object locations out of customer responses.
-- Share authenticated customer R2 catalog reads through a reusable hook for home and movie pages so both show the same safe projection and live catalog updates.- When a storage's selected Cloudflare connector slot gets 401/403, retry the other linked slots so a wrong account choice never blocks CORS or metrics.
+- Share authenticated customer R2 catalog reads through a reusable hook for home and movie pages so both show the same safe projection and live catalog updates.
+- When a storage's selected Cloudflare connector slot gets 401/403, retry the other linked slots so a wrong account choice never blocks CORS or metrics.

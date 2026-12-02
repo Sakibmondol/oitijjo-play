@@ -34,7 +34,8 @@ type Connection = {
   updated_at: string;
   archived_at: string | null;
 };
-type Credentials = { accessKeyId: string; secretAccessKey: string; cloudflareSlot: number };
+type Credentials = { accessKeyId: string; secretAccessKey: string; cloudflareSlot: number; cloudflareApiToken?: string };
+const CLOUDFLARE_DIRECT_API_BASE = "https://api.cloudflare.com/client/v4";
 type R2Context = Connection & { credentials: Credentials };
 type Part = { partNumber: number; etag: string; size: number };
 type MovieRow = {
@@ -105,7 +106,8 @@ async function decryptCredentials(payload: string): Promise<Credentials> {
   if (typeof cloudflareSlot !== "number" || !Number.isSafeInteger(cloudflareSlot) || cloudflareSlot < 0) {
     throw new Error("Stored Cloudflare connector selection has an invalid format.");
   }
-  return { accessKeyId: parsed.accessKeyId, secretAccessKey: parsed.secretAccessKey, cloudflareSlot };
+  const cloudflareApiToken = typeof parsed.cloudflareApiToken === "string" && parsed.cloudflareApiToken ? parsed.cloudflareApiToken : undefined;
+  return { accessKeyId: parsed.accessKeyId, secretAccessKey: parsed.secretAccessKey, cloudflareSlot, ...(cloudflareApiToken ? { cloudflareApiToken } : {}) };
 }
 
 function getCloudflareApiKey(slot: number) {
@@ -333,6 +335,11 @@ async function getCloudflareR2Metrics(connection: R2Context): Promise<R2Metrics 
 }
 
 async function cloudflareGatewayFetch(connection: R2Context, url: string, init: RequestInit): Promise<Response | null> {
+  // A token saved on this storage (encrypted) is used directly and takes priority over linked connections.
+  if (connection.credentials.cloudflareApiToken) {
+    const directUrl = url.replace(CLOUDFLARE_API_BASE, CLOUDFLARE_DIRECT_API_BASE);
+    return fetch(directUrl, { ...init, headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${connection.credentials.cloudflareApiToken}` } });
+  }
   const lovableApiKey = Deno.env.get("LOVABLE_API_KEY");
   if (!lovableApiKey) return null;
   const readEnv = (name: string) => Deno.env.get(name) ?? undefined;
@@ -487,7 +494,7 @@ Deno.serve(async (request) => {
         const encrypted = runtime?.[0]?.encrypted_credentials;
         if (runtimeError || !encrypted) throw new HttpError("Storage configuration পাওয়া যায়নি।", 500);
         const credentials = await decryptCredentials(encrypted);
-        return { ...entry, cloudflareSlot: credentials.cloudflareSlot, s3Configured: Boolean(Deno.env.get(ENCRYPTION_KEY_NAME)) };
+        return { ...entry, cloudflareSlot: credentials.cloudflareSlot, hasCloudflareApiToken: Boolean(credentials.cloudflareApiToken), s3Configured: Boolean(Deno.env.get(ENCRYPTION_KEY_NAME)) };
       }));
       const cloudflareSlots = listCloudflareConnectionSlots((name) => Deno.env.get(name) ?? undefined);
       const { data: sessions, error: sessionsError } = await serverClient.from("r2_upload_sessions").select("id,storage_connection_id,movie_id,multipart_upload_id,object_key,file_name,content_type,file_size,file_last_modified,chunk_size,upload_status,uploaded_parts,last_error,created_at,updated_at,movie_title,movie_description,poster_url,is_premium").order("created_at", { ascending: false });
@@ -537,10 +544,17 @@ Deno.serve(async (request) => {
       const suppliedSecretKey = typeof body.secretAccessKey === "string" ? body.secretAccessKey.trim() : "";
       if (Boolean(suppliedAccessKey) !== Boolean(suppliedSecretKey)) throw new HttpError("দুটি R2 key একসঙ্গে দিন, অথবা দুটিই ফাঁকা রাখুন।");
       const cloudflareSlot = body.cloudflareSlot === undefined ? 0 : safeInteger(body.cloudflareSlot, "Cloudflare connection slot");
-      const cloudflareEnvName = getCloudflareApiKeyEnvName(cloudflareSlot);
-      if (!cloudflareEnvName || !Deno.env.get(cloudflareEnvName)) {
-        throw new HttpError("নির্বাচিত Cloudflare secure connection পাওয়া যায়নি। আগে account-টি যুক্ত করে তালিকা রিফ্রেশ করুন।", 409);
+      const suppliedApiToken = typeof body.cloudflareApiToken === "string" ? body.cloudflareApiToken.trim() : "";
+      const clearApiToken = body.clearCloudflareApiToken === true;
+      if (suppliedApiToken && !/^[A-Za-z0-9_\-]{20,200}$/.test(suppliedApiToken)) throw new HttpError("Cloudflare API token-এর format ঠিক নেই।");
+      if (suppliedApiToken) {
+        const probe = await fetch(`${CLOUDFLARE_DIRECT_API_BASE}/accounts/${encodeURIComponent(accountId)}/r2/buckets/${encodeURIComponent(bucketName)}`, { headers: { Authorization: `Bearer ${suppliedApiToken}` } });
+        if (!probe.ok) {
+          const detail = await probe.text();
+          throw new HttpError(`এই Cloudflare API token দিয়ে bucket খোলা যায়নি [${probe.status}]। Token-এ "Workers R2 Storage → Edit" অনুমতি ও সঠিক account আছে কিনা দেখুন। ${detail.slice(0, 300)}`, 400);
+        }
       }
+      const cloudflareEnvName = getCloudflareApiKeyEnvName(cloudflareSlot);
       const enabled = body.isEnabled === undefined ? true : body.isEnabled;
       if (typeof enabled !== "boolean") throw new HttpError("Enabled status is invalid.");
       const priority = body.priority === undefined ? 0 : safeInteger(body.priority, "Priority");
@@ -558,6 +572,11 @@ Deno.serve(async (request) => {
         const encrypted = runtime?.[0]?.encrypted_credentials;
         if (!encrypted) throw new HttpError("আগের storage key পাওয়া যায়নি। নতুন key দিন।");
         credentials = { ...(await decryptCredentials(encrypted)), cloudflareSlot };
+      }
+      if (suppliedApiToken) credentials = { ...credentials, cloudflareApiToken: suppliedApiToken };
+      else if (clearApiToken) { const { cloudflareApiToken: _removed, ...rest } = credentials; credentials = rest; }
+      if (!credentials.cloudflareApiToken && (!cloudflareEnvName || !Deno.env.get(cloudflareEnvName))) {
+        throw new HttpError("নির্বাচিত Cloudflare secure connection পাওয়া যায়নি। আগে account-টি যুক্ত করে তালিকা রিফ্রেশ করুন।", 409);
       }
       const encrypted = await encryptCredentials(credentials);
       const { data: savedId, error } = await serverClient.rpc("r2_save_connection_server", {

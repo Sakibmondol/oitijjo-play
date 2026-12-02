@@ -22,6 +22,7 @@ type Connection = {
   id: string; storage_name: string; account_id: string; bucket_name: string; endpoint_url: string;
   is_enabled: boolean; priority: number; connection_status: "healthy" | "unhealthy" | "untested";
   cloudflareSlot: number;
+  hasCloudflareApiToken?: boolean;
   last_tested_at: string | null; usage_bytes: number | null; object_count: number | null;
   usage_checked_at: string | null; created_at: string; archived_at: string | null;
 };
@@ -63,7 +64,7 @@ const FUNCTION_NAME = "r2-storage-manager";
 const PART_SIZE = 64 * 1024 * 1024;
 const emptyOverview = (): ApiResult => ({ uploadAllowed: false });
 const STORAGE_NAV_EVENT = "r2-storage-connections-updated";
-const emptyDraft = { id: "", storageName: "", accountId: "", bucketName: "", endpointUrl: "", accessKeyId: "", secretAccessKey: "", cloudflareSlot: "0", priority: "0", isEnabled: true };
+const emptyDraft = { id: "", storageName: "", accountId: "", bucketName: "", endpointUrl: "", accessKeyId: "", secretAccessKey: "", cloudflareApiToken: "", hasCloudflareApiToken: false, clearCloudflareApiToken: false, cloudflareSlot: "0", priority: "0", isEnabled: true };
 
 async function invokeManager(body: Record<string, unknown>): Promise<ApiResult> {
   const { data: { session } } = await adminAuth.auth.getSession();
@@ -190,7 +191,7 @@ const AdminR2Storage = () => {
   const usedBytes = overview?.bucketUsageBytes ?? selectedConnection?.usage_bytes ?? null;
   const remainingBytes = usedBytes === null ? null : getR2ReferenceRemainingBytes(usedBytes);
   const usedPercent = usedBytes === null ? 0 : Math.min(100, usedBytes / R2_REFERENCE_STORAGE_BYTES * 100);
-  const selectedCloudflareSlotAvailable = cloudflareSlots.includes(Number(draft.cloudflareSlot));
+  const selectedCloudflareSlotAvailable = cloudflareSlots.includes(Number(draft.cloudflareSlot)) || Boolean(draft.cloudflareApiToken.trim()) || (draft.hasCloudflareApiToken && !draft.clearCloudflareApiToken);
 
   const refresh = () => void loadAll(activeId);
 
@@ -202,6 +203,8 @@ const AdminR2Storage = () => {
         accountId: draft.accountId, bucketName: draft.bucketName, endpointUrl: draft.endpointUrl,
         accessKeyId: draft.accessKeyId, secretAccessKey: draft.secretAccessKey,
         cloudflareSlot: Number(draft.cloudflareSlot),
+        cloudflareApiToken: draft.cloudflareApiToken,
+        clearCloudflareApiToken: draft.clearCloudflareApiToken,
         isEnabled: draft.isEnabled, priority: Number(draft.priority),
       });
       setConnectionDialog(false);
@@ -301,7 +304,7 @@ const AdminR2Storage = () => {
   };
 
   const editConnection = (connection: Connection) => {
-    setDraft({ id: connection.id, storageName: connection.storage_name, accountId: connection.account_id, bucketName: connection.bucket_name, endpointUrl: connection.endpoint_url, accessKeyId: "", secretAccessKey: "", cloudflareSlot: String(connection.cloudflareSlot ?? 0), priority: String(connection.priority), isEnabled: connection.is_enabled });
+    setDraft({ id: connection.id, storageName: connection.storage_name, accountId: connection.account_id, bucketName: connection.bucket_name, endpointUrl: connection.endpoint_url, accessKeyId: "", secretAccessKey: "", cloudflareApiToken: "", hasCloudflareApiToken: Boolean(connection.hasCloudflareApiToken), clearCloudflareApiToken: false, cloudflareSlot: String(connection.cloudflareSlot ?? 0), priority: String(connection.priority), isEnabled: connection.is_enabled });
     setConnectionDialog(true);
   };
 
@@ -592,7 +595,8 @@ const AdminR2Storage = () => {
             <div className="space-y-1 sm:col-span-2"><label htmlFor="r2-name" className="text-xs">স্টোরেজের নাম</label><Input id="r2-name" value={draft.storageName} onChange={(event) => setDraft({ ...draft, storageName: event.target.value })} maxLength={255} placeholder="Video Archive 2" /></div>
             <div className="space-y-1"><label htmlFor="r2-account" className="text-xs">Cloudflare Account ID</label><Input id="r2-account" value={draft.accountId} onChange={(event) => setDraft({ ...draft, accountId: event.target.value })} maxLength={64} autoComplete="off" /></div>
             <div className="space-y-1"><label htmlFor="r2-bucket" className="text-xs">Bucket name</label><Input id="r2-bucket" value={draft.bucketName} onChange={(event) => setDraft({ ...draft, bucketName: event.target.value })} maxLength={63} /></div>
-            <div className="space-y-1 sm:col-span-2"><label htmlFor="r2-cloudflare-slot" className="text-xs">এই storage-র Cloudflare account</label><Select value={draft.cloudflareSlot} onValueChange={(value) => setDraft({ ...draft, cloudflareSlot: value })} disabled={busy || cloudflareSlots.length === 0}><SelectTrigger id="r2-cloudflare-slot" aria-label="এই storage-র Cloudflare account"><SelectValue placeholder="Cloudflare account বেছে নিন" /></SelectTrigger><SelectContent>{cloudflareSlots.map((slot) => <SelectItem key={slot} value={String(slot)}>Cloudflare connection {slot + 1}</SelectItem>)}</SelectContent></Select><p className="text-[10px] text-muted-foreground">এই account-এর token-ই এই storage-র CORS ও upload permission পরিচালনা করবে। নতুন account secure connection দিয়ে যুক্ত করে এখানে রিফ্রেশ করুন।</p>{cloudflareSlots.length === 0 && <p role="alert" className="text-[10px] text-destructive">কোনো Cloudflare secure connection যুক্ত নেই।</p>}</div>
+            <div className="space-y-1 sm:col-span-2"><label htmlFor="r2-cloudflare-slot" className="text-xs">এই storage-র Cloudflare account</label><Select value={draft.cloudflareSlot} onValueChange={(value) => setDraft({ ...draft, cloudflareSlot: value })} disabled={busy || cloudflareSlots.length === 0}><SelectTrigger id="r2-cloudflare-slot" aria-label="এই storage-র Cloudflare account"><SelectValue placeholder="Cloudflare account বেছে নিন" /></SelectTrigger><SelectContent>{cloudflareSlots.map((slot) => <SelectItem key={slot} value={String(slot)}>Cloudflare connection {slot + 1}</SelectItem>)}</SelectContent></Select><p className="text-[10px] text-muted-foreground">এই account-এর token-ই এই storage-র CORS ও upload permission পরিচালনা করবে। নতুন account secure connection দিয়ে যুক্ত করে এখানে রিফ্রেশ করুন।</p>{cloudflareSlots.length === 0 && <p role="alert" className="text-[10px] text-destructive">কোনো Cloudflare secure connection যুক্ত নেই — নিচে API token দিন।</p>}</div>
+            <div className="space-y-1 sm:col-span-2"><label htmlFor="r2-cf-token" className="text-xs">Cloudflare API Token (CORS / upload permission)</label><Input id="r2-cf-token" type="password" value={draft.cloudflareApiToken} onChange={(event) => setDraft({ ...draft, cloudflareApiToken: event.target.value, clearCloudflareApiToken: false })} autoComplete="new-password" placeholder={draft.hasCloudflareApiToken && !draft.clearCloudflareApiToken ? "Token সংরক্ষিত আছে — বদলাতে নতুনটা দিন" : "Workers R2 Storage → Edit অনুমতিসহ token"} /><p className="text-[10px] text-muted-foreground">Token এনক্রিপ্ট করে সার্ভারে রাখা হয়, আর কখনো দেখানো হয় না। দিলে উপরের account-এর বদলে এই token-ই ব্যবহার হবে। সংরক্ষণের আগে bucket খুলে যাচাই করা হয়।</p>{draft.hasCloudflareApiToken && !draft.clearCloudflareApiToken && <Button type="button" variant="outline" size="sm" onClick={() => setDraft({ ...draft, cloudflareApiToken: "", clearCloudflareApiToken: true })}>সংরক্ষিত token মুছুন</Button>}</div>
             <div className="space-y-1 sm:col-span-2"><label htmlFor="r2-endpoint" className="text-xs">S3 endpoint URL</label><Input id="r2-endpoint" type="url" value={draft.endpointUrl} onChange={(event) => setDraft({ ...draft, endpointUrl: event.target.value })} placeholder="https://ACCOUNT_ID.r2.cloudflarestorage.com" /></div>
             <div className="space-y-1"><label htmlFor="r2-key-id" className="text-xs">R2 Access Key ID</label><Input id="r2-key-id" value={draft.accessKeyId} onChange={(event) => setDraft({ ...draft, accessKeyId: event.target.value })} autoComplete="new-password" placeholder={draft.id ? "পরিবর্তন না করলে ফাঁকা রাখুন" : "Access Key ID"} /></div>
             <div className="space-y-1"><label htmlFor="r2-secret" className="text-xs">R2 Secret Access Key</label><Input id="r2-secret" type="password" value={draft.secretAccessKey} onChange={(event) => setDraft({ ...draft, secretAccessKey: event.target.value })} autoComplete="new-password" placeholder={draft.id ? "পরিবর্তন না করলে ফাঁকা রাখুন" : "Secret Access Key"} /></div>
