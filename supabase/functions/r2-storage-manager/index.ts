@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders as supabaseCorsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { AwsClient } from "npm:aws4fetch@1.0.20";
 import { allowsR2Upload, appendR2UploadOrigin, type R2CorsRule } from "../_shared/r2-cors.ts";
+import { getCloudflareApiKeyEnvName, listCloudflareConnectionSlots, readCloudflareApiKey } from "../_shared/cloudflare-connector.ts";
 import { createMultipartInitiationUrl, getExistingVideoContentType, validateExistingMovieInput } from "./r2-catalog.ts";
 
 const ENCRYPTION_KEY_NAME = "R2_CREDENTIALS_ENCRYPTION_KEY";
@@ -33,7 +34,7 @@ type Connection = {
   updated_at: string;
   archived_at: string | null;
 };
-type Credentials = { accessKeyId: string; secretAccessKey: string };
+type Credentials = { accessKeyId: string; secretAccessKey: string; cloudflareSlot: number };
 type R2Context = Connection & { credentials: Credentials };
 type Part = { partNumber: number; etag: string; size: number };
 type MovieRow = {
@@ -100,7 +101,17 @@ async function decryptCredentials(payload: string): Promise<Credentials> {
   if (!isRecord(parsed) || typeof parsed.accessKeyId !== "string" || typeof parsed.secretAccessKey !== "string") {
     throw new Error("Stored R2 credentials have an invalid format.");
   }
-  return { accessKeyId: parsed.accessKeyId, secretAccessKey: parsed.secretAccessKey };
+  const cloudflareSlot = parsed.cloudflareSlot === undefined ? 0 : parsed.cloudflareSlot;
+  if (typeof cloudflareSlot !== "number" || !Number.isSafeInteger(cloudflareSlot) || cloudflareSlot < 0) {
+    throw new Error("Stored Cloudflare connector selection has an invalid format.");
+  }
+  return { accessKeyId: parsed.accessKeyId, secretAccessKey: parsed.secretAccessKey, cloudflareSlot };
+}
+
+function getCloudflareApiKey(slot: number) {
+  const apiKey = readCloudflareApiKey(slot, (name) => Deno.env.get(name) ?? undefined);
+  if (!apiKey) throw new HttpError(`এই storage-এর Cloudflare secure connection ${slot + 1} পাওয়া যায়নি। আগে ওই account যুক্ত করে আবার চেষ্টা করুন।`, 409);
+  return apiKey;
 }
 
 function getLegacyR2Configuration() {
@@ -279,7 +290,7 @@ type R2Metrics = { payloadSize: number; objectCount: number; datetime: string | 
 
 async function getCloudflareR2Metrics(connection: R2Context): Promise<R2Metrics | null> {
   const lovableApiKey = Deno.env.get("LOVABLE_API_KEY");
-  const cloudflareApiKey = Deno.env.get("CLOUDFLARE_API_KEY");
+  const cloudflareApiKey = getCloudflareApiKey(connection.credentials.cloudflareSlot);
   if (!lovableApiKey || !cloudflareApiKey) throw new HttpError("Cloudflare R2 মেট্রিক্স পড়ার সংযোগ পাওয়া যায়নি।", 502);
   const query = `query R2StorageOverview($accountTag: String!, $since: Time!, $until: Time!, $bucketName: String!) {
     viewer { accounts(filter: { accountTag: $accountTag }) {
@@ -329,7 +340,7 @@ async function getCloudflareR2Metrics(connection: R2Context): Promise<R2Metrics 
 
 async function cloudflareCorsRequest(connection: R2Context, method: "GET" | "PUT", rules?: R2CorsRule[]) {
   const lovableApiKey = Deno.env.get("LOVABLE_API_KEY");
-  const cloudflareApiKey = Deno.env.get("CLOUDFLARE_API_KEY");
+  const cloudflareApiKey = getCloudflareApiKey(connection.credentials.cloudflareSlot);
   if (!lovableApiKey || !cloudflareApiKey) throw new HttpError("Cloudflare R2 bucket permission যাচাই করা যাচ্ছে না।", 502);
   const response = await fetch(`${CLOUDFLARE_API_BASE}/accounts/${encodeURIComponent(connection.account_id)}/r2/buckets/${encodeURIComponent(connection.bucket_name)}/cors`, {
     method,
@@ -465,10 +476,14 @@ Deno.serve(async (request) => {
         .order("priority", { ascending: false }).order("created_at", { ascending: true });
       if (error) throw error;
       const legacy = getLegacyR2Configuration();
-      const connections = (data ?? []).filter((entry) => !entry.archived_at).map((entry) => ({
-        ...entry,
-        s3Configured: Boolean(Deno.env.get(ENCRYPTION_KEY_NAME)),
+      const connections = await Promise.all((data ?? []).filter((entry) => !entry.archived_at).map(async (entry) => {
+        const { data: runtime, error: runtimeError } = await serverClient.rpc("r2_get_connection_runtime_server", { _id: entry.id });
+        const encrypted = runtime?.[0]?.encrypted_credentials;
+        if (runtimeError || !encrypted) throw new HttpError("Storage configuration পাওয়া যায়নি।", 500);
+        const credentials = await decryptCredentials(encrypted);
+        return { ...entry, cloudflareSlot: credentials.cloudflareSlot, s3Configured: Boolean(Deno.env.get(ENCRYPTION_KEY_NAME)) };
       }));
+      const cloudflareSlots = listCloudflareConnectionSlots((name) => Deno.env.get(name) ?? undefined);
       const { data: sessions, error: sessionsError } = await serverClient.from("r2_upload_sessions").select("id,storage_connection_id,movie_id,multipart_upload_id,object_key,file_name,content_type,file_size,file_last_modified,chunk_size,upload_status,uploaded_parts,last_error,created_at,updated_at,movie_title,movie_description,poster_url,is_premium").order("created_at", { ascending: false });
       if (sessionsError) throw sessionsError;
       const { data: history, error: historyError } = await serverClient.from("r2_upload_history").select("id,session_id,storage_connection_id,movie_id,status,error_message,file_size,started_at,completed_at,created_at").order("started_at", { ascending: false }).limit(200);
@@ -476,7 +491,7 @@ Deno.serve(async (request) => {
       const { data: movies, error: moviesError } = await serverClient.rpc("r2_list_movies_admin_server", { _connection_id: null });
       if (moviesError) throw moviesError;
       const legacyStorageAvailable = Boolean(legacy && !(data ?? []).some((entry) => entry.account_id === legacy.accountId && entry.bucket_name === legacy.bucketName));
-      return json({ connections, legacyStorageAvailable, sessions: sessions ?? [], history: history ?? [], movies: (movies ?? []) as MovieRow[] });
+      return json({ connections, cloudflareSlots, legacyStorageAvailable, sessions: sessions ?? [], history: history ?? [], movies: (movies ?? []) as MovieRow[] });
     }
 
     if (action === "import-legacy-connection") {
@@ -486,7 +501,7 @@ Deno.serve(async (request) => {
         .select("id").eq("account_id", legacy.accountId).eq("bucket_name", legacy.bucketName).limit(1).maybeSingle();
       if (lookupError) throw new HttpError("আগের R2 সংযোগ যাচাই করা যায়নি।", 500);
       if (existing) return json({ id: existing.id, imported: false });
-      const encrypted = await encryptCredentials({ accessKeyId: legacy.accessKeyId, secretAccessKey: legacy.secretAccessKey });
+      const encrypted = await encryptCredentials({ accessKeyId: legacy.accessKeyId, secretAccessKey: legacy.secretAccessKey, cloudflareSlot: 0 });
       const { data: savedId, error: saveError } = await serverClient.rpc("r2_save_connection_server", {
         _id: null,
         _storage_name: `পুরোনো R2 · ${legacy.bucketName}`,
@@ -515,23 +530,30 @@ Deno.serve(async (request) => {
       const suppliedAccessKey = typeof body.accessKeyId === "string" ? body.accessKeyId.trim() : "";
       const suppliedSecretKey = typeof body.secretAccessKey === "string" ? body.secretAccessKey.trim() : "";
       if (Boolean(suppliedAccessKey) !== Boolean(suppliedSecretKey)) throw new HttpError("দুটি R2 key একসঙ্গে দিন, অথবা দুটিই ফাঁকা রাখুন।");
+      const cloudflareSlot = body.cloudflareSlot === undefined ? 0 : safeInteger(body.cloudflareSlot, "Cloudflare connection slot");
+      const cloudflareEnvName = getCloudflareApiKeyEnvName(cloudflareSlot);
+      if (!cloudflareEnvName || !Deno.env.get(cloudflareEnvName)) {
+        throw new HttpError("নির্বাচিত Cloudflare secure connection পাওয়া যায়নি। আগে account-টি যুক্ত করে তালিকা রিফ্রেশ করুন।", 409);
+      }
       const enabled = body.isEnabled === undefined ? true : body.isEnabled;
       if (typeof enabled !== "boolean") throw new HttpError("Enabled status is invalid.");
       const priority = body.priority === undefined ? 0 : safeInteger(body.priority, "Priority");
-      let encrypted: string;
+      let credentials: Credentials;
       if (suppliedAccessKey && suppliedSecretKey) {
-        encrypted = await encryptCredentials({
+        credentials = {
           accessKeyId: text(suppliedAccessKey, "Access Key ID", 255),
           secretAccessKey: text(suppliedSecretKey, "Secret Access Key", 512),
-        });
+          cloudflareSlot,
+        };
       } else {
         if (!id) throw new HttpError("নতুন storage যোগ করতে Access Key ID ও Secret Access Key লাগবে।");
         const { data: runtime, error: runtimeError } = await serverClient.rpc("r2_get_connection_runtime_server", { _id: id });
         if (runtimeError) throw new HttpError("আগের storage key পাওয়া যায়নি। নতুন key দিন।", 404);
-        encrypted = runtime?.[0]?.encrypted_credentials;
+        const encrypted = runtime?.[0]?.encrypted_credentials;
         if (!encrypted) throw new HttpError("আগের storage key পাওয়া যায়নি। নতুন key দিন।");
-        await decryptCredentials(encrypted);
+        credentials = { ...(await decryptCredentials(encrypted)), cloudflareSlot };
       }
+      const encrypted = await encryptCredentials(credentials);
       const { data: savedId, error } = await serverClient.rpc("r2_save_connection_server", {
         _id: id,
         _storage_name: storageName,

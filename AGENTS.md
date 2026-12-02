@@ -1,7 +1,7 @@
 # Project architecture rules
 
 - Keep Lovable AI prompts, gateway requests, and API credentials inside authenticated Edge Functions; validate admin roles server-side so clients cannot forge authorization.
-- Route Cloudflare R2 app access through authenticated Edge Functions using the linked connector, keeping provider credentials server-side and validating admin roles there.
+- Route Cloudflare R2 app access through authenticated Edge Functions using server-linked connector slots selected per storage; keep provider tokens out of app records and browsers, and validate admin roles server-side.
 - Manage R2 bucket CORS through Cloudflare's R2 bucket API, merging existing rules before updates because S3-key CORS access may be denied and replacement can erase rules.
 - Verify the selected site's bucket CORS before issuing every R2 upload URL, including resumed multipart parts, so no upload path can bypass the user's allowlist.
 - Resolve customer R2 playback in a separate authenticated Edge Function that uses the subscription-checking database helper and returns only short-lived signed URLs, keeping credentials and object locations out of browser-facing data.

@@ -32,3 +32,5 @@
 - [ ] Support the second and future Cloudflare accounts per R2 storage; raw API-token entry inside Admin cannot use the approved Cloudflare connector route, so await the user's choice of secure linked connections.
 
 - [ ] Check the newest `utils.ts` TypeScript report and attached prompt note; fix only if it exists in the current source.
+
+- [ ] Check the latest `utils.ts` TypeScript report and attached prompt note; fix only if it exists in the current source.

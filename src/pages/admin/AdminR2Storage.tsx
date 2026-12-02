@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
@@ -20,6 +21,7 @@ import { getR2PartRanges, getR2UploadedBytes } from "@/lib/r2-upload";
 type Connection = {
   id: string; storage_name: string; account_id: string; bucket_name: string; endpoint_url: string;
   is_enabled: boolean; priority: number; connection_status: "healthy" | "unhealthy" | "untested";
+  cloudflareSlot: number;
   last_tested_at: string | null; usage_bytes: number | null; object_count: number | null;
   usage_checked_at: string | null; created_at: string; archived_at: string | null;
 };
@@ -44,6 +46,7 @@ type PartUrl = { partNumber: number; start: number; end: number; url: string };
 type BucketFile = { key: string; size: number; lastModified: string | null };
 type ApiResult = {
   connections?: Connection[]; connection?: Connection; sessions?: UploadSession[];
+  cloudflareSlots?: number[];
   legacyStorageAvailable?: boolean; imported?: boolean;
   history?: HistoryRow[]; movies?: Movie[]; healthy?: boolean; health?: string;
   bucketUsageBytes?: number | null; bucketObjectCount?: number | null; lastCheckedAt?: string;
@@ -60,7 +63,7 @@ const FUNCTION_NAME = "r2-storage-manager";
 const PART_SIZE = 64 * 1024 * 1024;
 const emptyOverview = (): ApiResult => ({ uploadAllowed: false });
 const STORAGE_NAV_EVENT = "r2-storage-connections-updated";
-const emptyDraft = { id: "", storageName: "", accountId: "", bucketName: "", endpointUrl: "", accessKeyId: "", secretAccessKey: "", priority: "0", isEnabled: true };
+const emptyDraft = { id: "", storageName: "", accountId: "", bucketName: "", endpointUrl: "", accessKeyId: "", secretAccessKey: "", cloudflareSlot: "0", priority: "0", isEnabled: true };
 
 async function invokeManager(body: Record<string, unknown>): Promise<ApiResult> {
   const { data: { session } } = await adminAuth.auth.getSession();
@@ -109,6 +112,7 @@ const AdminR2Storage = () => {
   const navigate = useNavigate();
   const { isAdmin, checking } = useAdminAuth();
   const [connections, setConnections] = useState<Connection[]>([]);
+  const [cloudflareSlots, setCloudflareSlots] = useState<number[]>([]);
   const [legacyStorageAvailable, setLegacyStorageAvailable] = useState(false);
   const [sessions, setSessions] = useState<UploadSession[]>([]);
   const [history, setHistory] = useState<HistoryRow[]>([]);
@@ -153,6 +157,7 @@ const AdminR2Storage = () => {
       const data = await invokeManager({ action: "list-connections" });
       const available = data.connections ?? [];
       setConnections(available);
+      setCloudflareSlots(data.cloudflareSlots ?? []);
       setLegacyStorageAvailable(data.legacyStorageAvailable === true);
       window.dispatchEvent(new Event(STORAGE_NAV_EVENT));
       setSessions(data.sessions ?? []);
@@ -185,6 +190,7 @@ const AdminR2Storage = () => {
   const usedBytes = overview?.bucketUsageBytes ?? selectedConnection?.usage_bytes ?? null;
   const remainingBytes = usedBytes === null ? null : getR2ReferenceRemainingBytes(usedBytes);
   const usedPercent = usedBytes === null ? 0 : Math.min(100, usedBytes / R2_REFERENCE_STORAGE_BYTES * 100);
+  const selectedCloudflareSlotAvailable = cloudflareSlots.includes(Number(draft.cloudflareSlot));
 
   const refresh = () => void loadAll(activeId);
 
@@ -195,6 +201,7 @@ const AdminR2Storage = () => {
         action: "save-connection", id: draft.id || null, storageName: draft.storageName,
         accountId: draft.accountId, bucketName: draft.bucketName, endpointUrl: draft.endpointUrl,
         accessKeyId: draft.accessKeyId, secretAccessKey: draft.secretAccessKey,
+        cloudflareSlot: Number(draft.cloudflareSlot),
         isEnabled: draft.isEnabled, priority: Number(draft.priority),
       });
       setConnectionDialog(false);
@@ -294,7 +301,7 @@ const AdminR2Storage = () => {
   };
 
   const editConnection = (connection: Connection) => {
-    setDraft({ id: connection.id, storageName: connection.storage_name, accountId: connection.account_id, bucketName: connection.bucket_name, endpointUrl: connection.endpoint_url, accessKeyId: "", secretAccessKey: "", priority: String(connection.priority), isEnabled: connection.is_enabled });
+    setDraft({ id: connection.id, storageName: connection.storage_name, accountId: connection.account_id, bucketName: connection.bucket_name, endpointUrl: connection.endpoint_url, accessKeyId: "", secretAccessKey: "", cloudflareSlot: String(connection.cloudflareSlot ?? 0), priority: String(connection.priority), isEnabled: connection.is_enabled });
     setConnectionDialog(true);
   };
 
@@ -475,7 +482,7 @@ const AdminR2Storage = () => {
               {connections.map((connection) => (
                 <article key={connection.id} className={`border p-3 ${activeId === connection.id ? "border-primary/60 bg-primary/5" : "border-border bg-card/40"}`}>
                   <button type="button" onClick={() => navigate(`/admin/storage/${connection.id}`)} className="flex w-full min-w-0 items-start justify-between gap-2 text-left">
-                    <span className="min-w-0"><span className="block truncate text-sm font-semibold">{connection.storage_name}</span><span className="mt-1 block truncate text-[11px] text-muted-foreground">{connection.bucket_name} · priority {connection.priority}</span></span>
+                    <span className="min-w-0"><span className="block truncate text-sm font-semibold">{connection.storage_name}</span><span className="mt-1 block truncate text-[11px] text-muted-foreground">{connection.bucket_name} · Cloudflare account {connection.cloudflareSlot + 1} · priority {connection.priority}</span></span>
                     <Badge variant={connection.connection_status === "healthy" ? "secondary" : connection.connection_status === "unhealthy" ? "destructive" : "outline"}>{connection.connection_status === "healthy" ? "সক্রিয়" : connection.connection_status === "unhealthy" ? "সমস্যা" : "পরীক্ষিত নয়"}</Badge>
                   </button>
                   <div className="mt-3 flex items-center justify-between border-t border-border pt-2">
@@ -580,18 +587,19 @@ const AdminR2Storage = () => {
 
       <Dialog open={connectionDialog} onOpenChange={setConnectionDialog}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader><DialogTitle>{draft.id ? "R2 সংযোগ সম্পাদনা" : "নতুন R2 সংযোগ"}</DialogTitle><DialogDescription>প্রতিটি সংযোগের key server-side encrypted থাকবে। কোনো browser-এ secret দেখানো হয় না।</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>{draft.id ? "R2 সংযোগ সম্পাদনা" : "নতুন R2 সংযোগ"}</DialogTitle><DialogDescription>R2 key server-side encrypted থাকবে। Cloudflare token নিরাপদ linked connection-এ থাকে; এখানে token-এর মান দেখানো বা সংরক্ষণ করা হয় না।</DialogDescription></DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1 sm:col-span-2"><label htmlFor="r2-name" className="text-xs">স্টোরেজের নাম</label><Input id="r2-name" value={draft.storageName} onChange={(event) => setDraft({ ...draft, storageName: event.target.value })} maxLength={255} placeholder="Video Archive 2" /></div>
             <div className="space-y-1"><label htmlFor="r2-account" className="text-xs">Cloudflare Account ID</label><Input id="r2-account" value={draft.accountId} onChange={(event) => setDraft({ ...draft, accountId: event.target.value })} maxLength={64} autoComplete="off" /></div>
             <div className="space-y-1"><label htmlFor="r2-bucket" className="text-xs">Bucket name</label><Input id="r2-bucket" value={draft.bucketName} onChange={(event) => setDraft({ ...draft, bucketName: event.target.value })} maxLength={63} /></div>
+            <div className="space-y-1 sm:col-span-2"><label htmlFor="r2-cloudflare-slot" className="text-xs">এই storage-র Cloudflare account</label><Select value={draft.cloudflareSlot} onValueChange={(value) => setDraft({ ...draft, cloudflareSlot: value })} disabled={busy || cloudflareSlots.length === 0}><SelectTrigger id="r2-cloudflare-slot" aria-label="এই storage-র Cloudflare account"><SelectValue placeholder="Cloudflare account বেছে নিন" /></SelectTrigger><SelectContent>{cloudflareSlots.map((slot) => <SelectItem key={slot} value={String(slot)}>Cloudflare connection {slot + 1}</SelectItem>)}</SelectContent></Select><p className="text-[10px] text-muted-foreground">এই account-এর token-ই এই storage-র CORS ও upload permission পরিচালনা করবে। নতুন account secure connection দিয়ে যুক্ত করে এখানে রিফ্রেশ করুন।</p>{cloudflareSlots.length === 0 && <p role="alert" className="text-[10px] text-destructive">কোনো Cloudflare secure connection যুক্ত নেই।</p>}</div>
             <div className="space-y-1 sm:col-span-2"><label htmlFor="r2-endpoint" className="text-xs">S3 endpoint URL</label><Input id="r2-endpoint" type="url" value={draft.endpointUrl} onChange={(event) => setDraft({ ...draft, endpointUrl: event.target.value })} placeholder="https://ACCOUNT_ID.r2.cloudflarestorage.com" /></div>
             <div className="space-y-1"><label htmlFor="r2-key-id" className="text-xs">R2 Access Key ID</label><Input id="r2-key-id" value={draft.accessKeyId} onChange={(event) => setDraft({ ...draft, accessKeyId: event.target.value })} autoComplete="new-password" placeholder={draft.id ? "পরিবর্তন না করলে ফাঁকা রাখুন" : "Access Key ID"} /></div>
             <div className="space-y-1"><label htmlFor="r2-secret" className="text-xs">R2 Secret Access Key</label><Input id="r2-secret" type="password" value={draft.secretAccessKey} onChange={(event) => setDraft({ ...draft, secretAccessKey: event.target.value })} autoComplete="new-password" placeholder={draft.id ? "পরিবর্তন না করলে ফাঁকা রাখুন" : "Secret Access Key"} /></div>
             <div className="space-y-1"><label htmlFor="r2-priority" className="text-xs">Priority (বেশি সংখ্যা আগে)</label><Input id="r2-priority" type="number" step="1" min="0" value={draft.priority} onChange={(event) => setDraft({ ...draft, priority: event.target.value })} /></div>
             <label className="flex items-center justify-between gap-3 text-xs">সংযোগ চালু রাখুন<Switch checked={draft.isEnabled} onCheckedChange={(checked) => setDraft({ ...draft, isEnabled: checked })} /></label>
           </div>
-          <DialogFooter><Button type="button" variant="outline" onClick={() => setConnectionDialog(false)} disabled={busy}>বাতিল</Button><Button type="button" onClick={() => void saveConnection()} disabled={busy || !draft.storageName.trim() || !draft.accountId.trim() || !draft.bucketName.trim() || !draft.endpointUrl.trim() || (Boolean(draft.accessKeyId.trim()) !== Boolean(draft.secretAccessKey.trim())) || (!draft.id && (!draft.accessKeyId.trim() || !draft.secretAccessKey.trim()))}>{busy && <LoaderCircle className="animate-spin" />} সংযোগ সংরক্ষণ</Button></DialogFooter>
+          <DialogFooter><Button type="button" variant="outline" onClick={() => setConnectionDialog(false)} disabled={busy}>বাতিল</Button><Button type="button" onClick={() => void saveConnection()} disabled={busy || !selectedCloudflareSlotAvailable || !draft.storageName.trim() || !draft.accountId.trim() || !draft.bucketName.trim() || !draft.endpointUrl.trim() || (Boolean(draft.accessKeyId.trim()) !== Boolean(draft.secretAccessKey.trim())) || (!draft.id && (!draft.accessKeyId.trim() || !draft.secretAccessKey.trim()))}>{busy && <LoaderCircle className="animate-spin" />} সংযোগ সংরক্ষণ</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
