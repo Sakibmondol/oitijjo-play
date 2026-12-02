@@ -30,3 +30,5 @@
 - [x] Confirm CORS setup failure: S3-key CORS read returned 403. Switch the confirmation flow to Cloudflare's CORS API with an existing-rule-preserving update and explicit permission errors; keep actual bucket changes gated by the admin confirmation.
 - [x] Check the newly reported `utils.ts` TypeScript error and attached prompt note; current file has six lines and TypeScript check passes.
 - [ ] Support the second and future Cloudflare accounts per R2 storage; raw API-token entry inside Admin cannot use the approved Cloudflare connector route, so await the user's choice of secure linked connections.
+
+- [ ] Check the newest `utils.ts` TypeScript report and attached prompt note; fix only if it exists in the current source.
