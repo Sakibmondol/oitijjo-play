@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders as supabaseCorsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { AwsClient } from "npm:aws4fetch@1.0.20";
-import { allowsR2Upload, appendR2UploadOrigin, type R2CorsRule } from "../_shared/r2-cors.ts";
+import { allowsR2Upload, appendR2UploadOrigin, isMissingR2CorsConfig, type R2CorsRule } from "../_shared/r2-cors.ts";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/cloudflare/client/v4";
 const MAX_UPLOAD_BYTES = 5 * 1024 ** 3;
@@ -113,12 +113,13 @@ const getCloudflareCorsRules = async (accountId: string, bucketName: string): Pr
     },
   });
   const rawBody = await response.text();
-  let envelope: { success?: boolean; errors?: Array<{ message?: string }>; result?: { rules?: R2CorsRule[] } } | null = null;
+  let envelope: { success?: boolean; errors?: Array<{ code?: number; message?: string }>; result?: { rules?: R2CorsRule[] } } | null = null;
   try {
     envelope = JSON.parse(rawBody);
   } catch {
     envelope = null;
   }
+  if (isMissingR2CorsConfig(response.status, envelope?.errors)) return [];
   const errors = envelope?.errors?.map((error) => error.message).filter(Boolean).join("; ");
   if (!response.ok || !envelope?.success) {
     throw new ProviderError(response.status || 502, errors || rawBody || "Cloudflare returned an empty CORS response.", "R2 bucket CORS Read/Edit");
