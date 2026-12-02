@@ -4,6 +4,7 @@ import CategorySection from "@/components/CategorySection";
 import SeriesRow from "@/components/SeriesRow";
 import Footer from "@/components/Footer";
 import AdBanner from "@/components/AdBanner";
+import MoviesRow from "@/components/MoviesRow";
 import { useSeries } from "@/context/SeriesContext";
 
 const Index = () => {
@@ -23,6 +24,7 @@ const Index = () => {
         {/* Top Ad */}
         <div className="px-4 mb-3"><AdBanner position="homepage_top" /></div>
         <CategorySection />
+        <MoviesRow />
         {trendingSeries.length > 0 && <SeriesRow title="🔥 ট্রেন্ডিং" series={trendingSeries} viewAllLink="/series" />}
         {/* Middle Ad */}
         <div className="px-4 my-3"><AdBanner position="homepage_middle" /></div>
