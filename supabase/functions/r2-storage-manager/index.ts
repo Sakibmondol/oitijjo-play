@@ -289,9 +289,6 @@ async function assertBucketAllowsBrowserUpload(connection: R2Context, origin: st
 type R2Metrics = { payloadSize: number; objectCount: number; datetime: string | null };
 
 async function getCloudflareR2Metrics(connection: R2Context): Promise<R2Metrics | null> {
-  const lovableApiKey = Deno.env.get("LOVABLE_API_KEY");
-  const cloudflareApiKey = getCloudflareApiKey(connection.credentials.cloudflareSlot);
-  if (!lovableApiKey || !cloudflareApiKey) throw new HttpError("Cloudflare R2 মেট্রিক্স পড়ার সংযোগ পাওয়া যায়নি।", 502);
   const query = `query R2StorageOverview($accountTag: String!, $since: Time!, $until: Time!, $bucketName: String!) {
     viewer { accounts(filter: { accountTag: $accountTag }) {
       r2StorageAdaptiveGroups(limit: 1, filter: { datetime_geq: $since, datetime_leq: $until, bucketName: $bucketName }, orderBy: [datetime_DESC]) {
@@ -302,13 +299,9 @@ async function getCloudflareR2Metrics(connection: R2Context): Promise<R2Metrics 
   }`;
   const now = new Date();
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-  const response = await fetch(`${CLOUDFLARE_API_BASE}/graphql`, {
+  const response = await cloudflareGatewayFetch(connection, `${CLOUDFLARE_API_BASE}/graphql`, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${lovableApiKey}`,
-      "X-Connection-Api-Key": cloudflareApiKey,
-      "Content-Type": "application/json",
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       query,
       variables: {
@@ -319,6 +312,7 @@ async function getCloudflareR2Metrics(connection: R2Context): Promise<R2Metrics 
       },
     }),
   });
+  if (!response) throw new HttpError("Cloudflare R2 মেট্রিক্স পড়ার সংযোগ পাওয়া যায়নি।", 502);
   const raw = await response.text();
   let envelope: {
     errors?: Array<{ message?: string }>;
@@ -338,19 +332,31 @@ async function getCloudflareR2Metrics(connection: R2Context): Promise<R2Metrics 
   };
 }
 
-async function cloudflareCorsRequest(connection: R2Context, method: "GET" | "PUT", rules?: R2CorsRule[]) {
+async function cloudflareGatewayFetch(connection: R2Context, url: string, init: RequestInit): Promise<Response | null> {
   const lovableApiKey = Deno.env.get("LOVABLE_API_KEY");
-  const cloudflareApiKey = getCloudflareApiKey(connection.credentials.cloudflareSlot);
-  if (!lovableApiKey || !cloudflareApiKey) throw new HttpError("Cloudflare R2 bucket permission যাচাই করা যাচ্ছে না।", 502);
-  const response = await fetch(`${CLOUDFLARE_API_BASE}/accounts/${encodeURIComponent(connection.account_id)}/r2/buckets/${encodeURIComponent(connection.bucket_name)}/cors`, {
+  if (!lovableApiKey) return null;
+  const readEnv = (name: string) => Deno.env.get(name) ?? undefined;
+  const preferred = connection.credentials.cloudflareSlot;
+  const slots = [preferred, ...listCloudflareConnectionSlots(readEnv).filter((slot) => slot !== preferred)];
+  let last: Response | null = null;
+  for (const slot of slots) {
+    const key = getCloudflareApiKey(slot);
+    if (!key) continue;
+    const response = await fetch(url, { ...init, headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${lovableApiKey}`, "X-Connection-Api-Key": key } });
+    // Wrong account for this token: try the next linked Cloudflare account.
+    if (response.status === 401 || response.status === 403) { last = response; continue; }
+    return response;
+  }
+  return last;
+}
+
+async function cloudflareCorsRequest(connection: R2Context, method: "GET" | "PUT", rules?: R2CorsRule[]) {
+  const response = await cloudflareGatewayFetch(connection, `${CLOUDFLARE_API_BASE}/accounts/${encodeURIComponent(connection.account_id)}/r2/buckets/${encodeURIComponent(connection.bucket_name)}/cors`, {
     method,
-    headers: {
-      Authorization: `Bearer ${lovableApiKey}`,
-      "X-Connection-Api-Key": cloudflareApiKey,
-      "Content-Type": "application/json",
-    },
+    headers: { "Content-Type": "application/json" },
     ...(method === "PUT" ? { body: JSON.stringify({ rules }) } : {}),
   });
+  if (!response) throw new HttpError("Cloudflare R2 bucket permission যাচাই করা যাচ্ছে না।", 502);
   const raw = await response.text();
   let envelope: { success?: boolean; errors?: Array<{ message?: string }>; result?: { rules?: R2CorsRule[] } } | null = null;
   try { envelope = JSON.parse(raw); } catch { envelope = null; }
