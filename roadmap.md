@@ -28,3 +28,5 @@
 - [x] Review R2 upload-permission paths: only the authenticated admin R2 page requests a temporary video-upload link and then sends the selected file directly to R2; a separate admin confirmation controls bucket CORS, and there is no silent background upload path.
 - [x] Confirm the selected-site CORS update after admin confirmation; existing CORS rules were preserved.
 - [x] Confirm CORS setup failure: S3-key CORS read returned 403. Switch the confirmation flow to Cloudflare's CORS API with an existing-rule-preserving update and explicit permission errors; keep actual bucket changes gated by the admin confirmation.
+- [x] Check the newly reported `utils.ts` TypeScript error and attached prompt note; current file has six lines and TypeScript check passes.
+- [ ] Support the second and future Cloudflare accounts per R2 storage; raw API-token entry inside Admin cannot use the approved Cloudflare connector route, so await the user's choice of secure linked connections.
