@@ -31,6 +31,8 @@
 - [x] Check the newly reported `utils.ts` TypeScript error and attached prompt note; current file has six lines and TypeScript check passes.
 - [x] Add per-storage Cloudflare connector selection so each storage uses its own linked account for CORS, upload checks, and metrics; keep raw tokens out of app records.
 - [ ] Link and verify the second Cloudflare account for storage 2; the secure connection card was declined, so its token is not linked.
+- [x] Treat a bucket with no CORS policy yet (Cloudflare 404 / 10059) as empty so the first upload permission can be added.
+- [ ] Confirm upload permission is added on `movieapp2` from the admin page; needs the admin to press the button.
 
 - [x] Check the repeated `utils.ts` TypeScript report and attached prompt note; current file has six lines and TypeScript check passes.
 

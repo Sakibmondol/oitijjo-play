@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowsR2Upload, appendR2UploadOrigin, type R2CorsRule } from "../../supabase/functions/_shared/r2-cors";
+import { allowsR2Upload, appendR2UploadOrigin, isMissingR2CorsConfig, type R2CorsRule } from "../../supabase/functions/_shared/r2-cors";
 
 describe("R2 upload CORS policy updates", () => {
   it("adds the site upload rule without removing existing bucket rules", () => {
@@ -56,5 +56,14 @@ describe("R2 upload CORS policy updates", () => {
     expect(allowsR2Upload([
       { allowed: { origins: ["https://oitijjo-play.lovable.app"], methods: ["PUT", "GET", "HEAD"], headers: ["Content-Type"] }, exposeHeaders: ["ETag"] },
     ], "https://oitijjo-play.lovable.app")).toBe(true);
+  });
+});
+describe("missing R2 CORS policy", () => {
+  it("treats Cloudflare's 'CORS configuration does not exist' 404 as an empty policy", () => {
+    expect(isMissingR2CorsConfig(404, [{ code: 10059, message: "The CORS configuration does not exist." }])).toBe(true);
+  });
+  it("keeps other errors as failures", () => {
+    expect(isMissingR2CorsConfig(404, [{ code: 10006, message: "The specified bucket does not exist." }])).toBe(false);
+    expect(isMissingR2CorsConfig(403, [{ code: 10059, message: "The CORS configuration does not exist." }])).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders as supabaseCorsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { AwsClient } from "npm:aws4fetch@1.0.20";
-import { allowsR2Upload, appendR2UploadOrigin, type R2CorsRule } from "../_shared/r2-cors.ts";
+import { allowsR2Upload, appendR2UploadOrigin, isMissingR2CorsConfig, type R2CorsRule } from "../_shared/r2-cors.ts";
 import { getCloudflareApiKeyEnvName, listCloudflareConnectionSlots, readCloudflareApiKey } from "../_shared/cloudflare-connector.ts";
 import { createMultipartInitiationUrl, getExistingVideoContentType, validateExistingMovieInput } from "./r2-catalog.ts";
 
@@ -365,9 +365,10 @@ async function cloudflareCorsRequest(connection: R2Context, method: "GET" | "PUT
   });
   if (!response) throw new HttpError("Cloudflare R2 bucket permission যাচাই করা যাচ্ছে না।", 502);
   const raw = await response.text();
-  let envelope: { success?: boolean; errors?: Array<{ message?: string }>; result?: { rules?: R2CorsRule[] } } | null = null;
+  let envelope: { success?: boolean; errors?: Array<{ code?: number; message?: string }>; result?: { rules?: R2CorsRule[] } } | null = null;
   try { envelope = JSON.parse(raw); } catch { envelope = null; }
   const providerError = envelope?.errors?.map((error) => error.message).filter(Boolean).join("; ");
+  if (method === "GET" && isMissingR2CorsConfig(response.status, envelope?.errors)) return [];
   if (!response.ok || !envelope?.success) {
     const status = response.status || 502;
     throw new HttpError(`Cloudflare R2 bucket CORS request failed [${status}]: ${providerError || raw || "No provider details returned."} (required permission: Workers R2 Storage ${method === "GET" ? "Read" : "Edit"})`, status);

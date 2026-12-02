@@ -61,3 +61,8 @@ export function appendR2UploadOrigin(rules: R2CorsRule[], origin: string): R2Cor
     },
   ];
 }
+/** Cloudflare answers a CORS read with 404 / code 10059 when the bucket simply has no CORS policy yet. */
+export function isMissingR2CorsConfig(status: number, errors?: Array<{ code?: number; message?: string }> | null): boolean {
+  if (status !== 404) return false;
+  return (errors ?? []).some((error) => error.code === 10059 || /cors configuration does not exist/i.test(error.message ?? ""));
+}
