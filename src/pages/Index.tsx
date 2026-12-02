@@ -25,6 +25,7 @@ const Index = () => {
         <div className="px-4 mb-3"><AdBanner position="homepage_top" /></div>
         <CategorySection />
         <MoviesRow />
+        {allSeries.length > 0 && <SeriesRow title="📺 ওয়েব সিরিজ" series={latestSeries} viewAllLink="/series" />}
         {trendingSeries.length > 0 && <SeriesRow title="🔥 ট্রেন্ডিং" series={trendingSeries} viewAllLink="/series" />}
         {/* Middle Ad */}
         <div className="px-4 my-3"><AdBanner position="homepage_middle" /></div>
