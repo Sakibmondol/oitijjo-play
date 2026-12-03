@@ -28,6 +28,7 @@ export type Database = {
           priority: number
           schedule_end: string | null
           schedule_start: string | null
+          series_id: string | null
           title: string
           type: string
           updated_at: string
@@ -48,6 +49,7 @@ export type Database = {
           priority?: number
           schedule_end?: string | null
           schedule_start?: string | null
+          series_id?: string | null
           title: string
           type?: string
           updated_at?: string
@@ -67,6 +69,7 @@ export type Database = {
           priority?: number
           schedule_end?: string | null
           schedule_start?: string | null
+          series_id?: string | null
           title?: string
           type?: string
           updated_at?: string

@@ -1,0 +1,1 @@
+ALTER TABLE public.ads ADD COLUMN series_id uuid;

@@ -162,6 +162,13 @@
       "when": 1796273334188,
       "tag": "0022_restrict_b2_sensitive_tables_to_server",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796303487791,
+      "tag": "0023_add_series_target_to_ads",
+      "breakpoints": true
     }
   ]
 }
