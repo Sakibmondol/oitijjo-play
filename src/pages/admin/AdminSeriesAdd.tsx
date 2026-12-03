@@ -1,3 +1,4 @@
+import { PosterUpload } from "@/components/admin/PosterUpload";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Plus, Trash2, ChevronDown, ChevronUp, Save, CloudUpload } from "lucide-react";
@@ -100,7 +101,9 @@ const AdminSeriesAdd = () => {
             </div>
             <div><label className="block text-[10px] font-medium mb-1">বর্ণনা</label><textarea required rows={2} placeholder="সিরিজের বর্ণনা..." value={description} onChange={(e) => setDescription(e.target.value)} className={`${inp} resize-none`} /></div>
             <div>
-              <label className="block text-[10px] font-medium mb-1">থাম্বনেইল লিংক</label>
+              <label className="block text-[10px] font-medium mb-1">থাম্বনেইল ছবি</label>
+              <div className="mb-2"><PosterUpload value={thumbnailPreview || ""} onChange={setThumbnailPreview} /></div>
+              <label className="block text-[10px] text-muted-foreground mb-1">অথবা ছবির লিংক</label>
               <input type="url" placeholder="https://example.com/image.jpg" value={thumbnailPreview || ""} onChange={(e) => setThumbnailPreview(e.target.value)} className={inp} />
               {thumbnailPreview && <img src={thumbnailPreview} alt="Preview" className="mt-2 w-20 h-12 object-cover rounded" onError={(e) => (e.currentTarget.style.display = 'none')} onLoad={(e) => (e.currentTarget.style.display = 'block')} />}
             </div>
