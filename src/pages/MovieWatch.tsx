@@ -32,12 +32,15 @@ const MovieWatch = () => {
       <Navbar />
       <main className="mx-auto max-w-6xl px-4 pb-16 pt-20 sm:px-6">
         <Link to="/movies" className="mb-3 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft size={14} /> সব মুভি</Link>
-        {!user ? (
-          <div className="flex flex-col items-center gap-3 border-y border-border py-12 text-center"><p className="text-sm">মুভি দেখতে আগে লগইন করুন।</p><Button asChild variant="outline" size="sm"><Link to="/auth">লগইন করুন</Link></Button></div>
-        ) : (
-          <>
+        <>
             <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-black">
-              {src ? (
+              {!user ? (
+                <div className="relative flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+                  {movie?.poster_url && <img src={movie.poster_url} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />}
+                  <p className="relative text-sm">মুভি দেখতে আগে লগইন করুন।</p>
+                  <Button asChild size="sm" className="relative"><Link to="/auth">লগইন করুন</Link></Button>
+                </div>
+              ) : src ? (
                 <video key={src} src={src} controls autoPlay playsInline controlsList="nodownload" disablePictureInPicture={false}
                   onContextMenu={(e) => e.preventDefault()} poster={movie?.poster_url || undefined} className="h-full w-full" />
               ) : error ? (
@@ -62,8 +65,7 @@ const MovieWatch = () => {
                 </div>
               )}
             </section>
-          </>
-        )}
+        </>
       </main>
       <Footer />
     </div>

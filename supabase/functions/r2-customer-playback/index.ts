@@ -44,16 +44,7 @@ Deno.serve(async (request) => {
   let body: unknown;
   try { body = await request.json(); } catch { return json({ error: "অনুরোধের তথ্য পড়া যায়নি।" }, 400); }
   if (!isRecord(body)) return json({ error: "অনুরোধের তথ্য সঠিক নয়।" }, 400);
-  const anon = Deno.env.get("SUPABASE_ANON_KEY");
-  if (!token || !anon) return json({ error: "লগইন সেশন যাচাই করা যায়নি।" }, 401);
-
-  const authClient = createClient(url, anon, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data: { user }, error: authError } = await authClient.auth.getUser(token);
-  if (authError || !user) return json({ error: "ভিডিও দেখতে প্রথমে লগইন করুন।" }, 401);
-
+  // Public catalog: titles and posters only (safe projection, no storage locations). Playback below still requires sign-in.
   if (body.action === "list-movies") {
     const serverClient = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await serverClient.from("r2_movies")
@@ -66,6 +57,16 @@ Deno.serve(async (request) => {
     }
     return json({ movies: (data ?? []).map((movie) => toCustomerMovie(movie as Record<string, unknown>)) });
   }
+
+  const anon = Deno.env.get("SUPABASE_ANON_KEY");
+  if (!token || !anon) return json({ error: "লগইন সেশন যাচাই করা যায়নি।" }, 401);
+
+  const authClient = createClient(url, anon, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: { user }, error: authError } = await authClient.auth.getUser(token);
+  if (authError || !user) return json({ error: "ভিডিও দেখতে প্রথমে লগইন করুন।" }, 401);
 
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (typeof body.movieId !== "string" || !uuidPattern.test(body.movieId)) {

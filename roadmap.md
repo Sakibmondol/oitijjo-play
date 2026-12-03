@@ -1,7 +1,7 @@
 # Roadmap
 
-- [ ] Add direct R2 upload for series episodes and make uploaded R2 videos visible from the home page; public-vs-signed-in catalog visibility is awaiting the user's choice.
-- [ ] Show all authenticated R2 catalog movies on the customer home page and verify the current catalog renders there.
+- [ ] Add direct R2 upload for series episodes and make uploaded R2 videos visible from the home page; catalog titles/posters are now public (user chose everyone); episode upload still open.
+- [x] Show R2 catalog movies (public titles/posters) on the customer home page; playback requires sign-in.
 - [ ] Verify the admin R2 movie list in its isolated admin session; that session is not available in this preview check.
 
 - [x] Fix R2 movie visibility after upload with a safe customer catalog response and immediate live updates; update the episode picker to use the same safe read path.

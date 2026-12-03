@@ -3,8 +3,8 @@ import MovieCard from "@/components/MovieCard";
 import { useR2Movies } from "@/hooks/useR2Movies";
 
 const MoviesRow = () => {
-  const { movies, user } = useR2Movies();
-  if (!user || movies.length === 0) return null;
+  const { movies } = useR2Movies();
+  if (movies.length === 0) return null;
   return (
     <section className="mb-6 px-4">
       <div className="mb-3 flex items-center justify-between">

@@ -8,5 +8,5 @@
 - Keep admin media administration, payment reporting, and their sensitive records behind the dedicated admin-auth client and server-validated admin role; avoid granting customers access merely to simplify admin UI reads.
 - Keep existing-object R2 catalog imports inside the authenticated storage manager, verifying the object exists before saving customer-visible metadata so bucket inventory alone never exposes a playable movie.
 - Serve customer R2 movie listings through a narrow server projection and signal catalog changes with private, data-free Realtime broadcasts; keep R2 object locations out of customer responses.
-- Share authenticated customer R2 catalog reads through a reusable hook for home and movie pages so both show the same safe projection and live catalog updates.
+- Share customer R2 catalog reads through a reusable hook for home and movie pages; the title/poster listing is public (user chose visibility for everyone) while playback stays sign-in gated, and live updates run only for signed-in viewers because the Realtime channel is private.
 - When a storage's selected Cloudflare connector slot gets 401/403, retry the other linked slots so a wrong account choice never blocks CORS or metrics.

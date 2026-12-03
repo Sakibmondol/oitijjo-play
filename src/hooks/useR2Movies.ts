@@ -44,7 +44,6 @@ export function useR2Movies() {
     queryFn: fetchMovieCatalog,
     staleTime: 30_000,
     retry: 1,
-    enabled: Boolean(user),
   });
 
   useEffect(() => {
