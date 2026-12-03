@@ -148,6 +148,20 @@
       "when": 1796093591956,
       "tag": "0020_restrict_movie_catalog_notices_to_signed_in_users",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796272803470,
+      "tag": "0021_add_independent_b2_storage",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796273334188,
+      "tag": "0022_restrict_b2_sensitive_tables_to_server",
+      "breakpoints": true
     }
   ]
 }

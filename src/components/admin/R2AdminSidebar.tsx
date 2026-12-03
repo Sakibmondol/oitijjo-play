@@ -21,6 +21,7 @@ import {
 import { AnimatePresence, motion } from "framer-motion";
 import { adminAuth } from "@/lib/admin-auth";
 import { Button } from "@/components/ui/button";
+import { StorageUploadDialog } from '@/components/admin/StorageUploadDialog';
 
 type StorageNavItem = { id: string; storage_name: string; is_enabled: boolean; connection_status: string };
 const STORAGE_NAV_EVENT = "r2-storage-connections-updated";
@@ -38,11 +39,13 @@ const sidebarItems = [
   { icon: CreditCard, label: "পেমেন্ট", path: "/admin/payments" },
   { icon: Package, label: "প্যাকেজ সেটিংস", path: "/admin/packages" },
   { icon: HardDrive, label: "R2 স্টোরেজ", path: "/admin/storage" },
+  { icon: HardDrive, label: "Backblaze B2", path: "/admin/b2-storage" },
   { icon: Settings, label: "সেটিংস", path: "/admin/settings" },
 ];
 
 export function R2AdminSidebar({ children, activeConnectionId }: { children: React.ReactNode; activeConnectionId?: string }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [uploadOpen,setUploadOpen]=useState(false);
   const [storageItems, setStorageItems] = useState<StorageNavItem[]>([]);
   const location = useLocation();
   const navigate = useNavigate();
@@ -76,6 +79,7 @@ export function R2AdminSidebar({ children, activeConnectionId }: { children: Rea
           <Button type="button" variant="ghost" size="icon" aria-label="মেনু বন্ধ করুন" onClick={() => setSidebarOpen(false)} className="lg:hidden text-muted-foreground"><X size={18} /></Button>
         </div>
         <nav className="p-2 space-y-0.5">
+          <Button type="button" variant="outline" className="mb-2 w-full text-xs" onClick={()=>setUploadOpen(true)}><HardDrive size={14}/>R2 / B2 ভিডিও আপলোড</Button>
           {sidebarItems.map((item) => (
             <Link
               key={item.path}
@@ -113,7 +117,7 @@ export function R2AdminSidebar({ children, activeConnectionId }: { children: Rea
         <header className="sticky top-0 z-40 glass border-b border-border px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Button type="button" variant="ghost" size="icon" aria-label="মেনু খুলুন" onClick={() => setSidebarOpen(true)} className="lg:hidden text-foreground"><Menu size={20} /></Button>
-            <h2 className="font-display text-lg tracking-wide">R2 স্টোরেজ</h2>
+            <h2 className="font-display text-lg tracking-wide">{location.pathname.startsWith('/admin/b2-storage') ? 'Backblaze B2' : 'R2 স্টোরেজ'}</h2>
           </div>
           <Link to="/admin/series" className="text-xs text-muted-foreground hover:text-foreground">সিরিজে ফিরুন</Link>
         </header>
@@ -130,6 +134,7 @@ export function R2AdminSidebar({ children, activeConnectionId }: { children: Rea
           />
         )}
       </AnimatePresence>
+      <StorageUploadDialog open={uploadOpen} onClose={()=>setUploadOpen(false)} onComplete={()=>setUploadOpen(false)}/>
     </div>
   );
 }

@@ -34,6 +34,7 @@ export type Database = {
           video_url: string | null
           views: number
         }
+        ComputedFields: never
         Insert: {
           ad_code?: string | null
           ad_network?: string | null
@@ -74,8 +75,66 @@ export type Database = {
         }
         Relationships: []
       }
+      b2_movies: {
+        Row: {
+          description: string
+          file_size: number
+          file_type: string
+          id: string
+          is_premium: boolean
+          object_key: string
+          poster_url: string
+          storage_bucket_id: string
+          subtitle_key: string | null
+          thumbnail_url: string
+          title: string
+          upload_status: string
+          uploaded_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          description?: string
+          file_size: number
+          file_type?: string
+          id?: string
+          is_premium?: boolean
+          object_key: string
+          poster_url?: string
+          storage_bucket_id: string
+          subtitle_key?: string | null
+          thumbnail_url?: string
+          title: string
+          upload_status?: string
+          uploaded_at?: string
+        }
+        Update: {
+          description?: string
+          file_size?: number
+          file_type?: string
+          id?: string
+          is_premium?: boolean
+          object_key?: string
+          poster_url?: string
+          storage_bucket_id?: string
+          subtitle_key?: string | null
+          thumbnail_url?: string
+          title?: string
+          upload_status?: string
+          uploaded_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "b2_movies_storage_bucket_id_fkey"
+            columns: ["storage_bucket_id"]
+            isOneToOne: false
+            referencedRelation: "storage_buckets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       episodes: {
         Row: {
+          b2_movie_id: string | null
           created_at: string
           duration: string
           id: string
@@ -87,7 +146,9 @@ export type Database = {
           title: string
           video_url: string | null
         }
+        ComputedFields: never
         Insert: {
+          b2_movie_id?: string | null
           created_at?: string
           duration?: string
           id?: string
@@ -100,6 +161,7 @@ export type Database = {
           video_url?: string | null
         }
         Update: {
+          b2_movie_id?: string | null
           created_at?: string
           duration?: string
           id?: string
@@ -112,6 +174,13 @@ export type Database = {
           video_url?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "episodes_b2_movie_id_fkey"
+            columns: ["b2_movie_id"]
+            isOneToOne: false
+            referencedRelation: "b2_movies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "episodes_r2_movie_id_fkey"
             columns: ["r2_movie_id"]
@@ -137,6 +206,7 @@ export type Database = {
           series_id: string | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -165,6 +235,7 @@ export type Database = {
           method: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_name?: string | null
           account_number: string
@@ -198,6 +269,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           admin_note?: string | null
           amount: number
@@ -242,6 +314,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -279,6 +352,7 @@ export type Database = {
           upload_status: string
           uploaded_at: string
         }
+        ComputedFields: never
         Insert: {
           bucket_name: string
           created_at?: string
@@ -340,6 +414,7 @@ export type Database = {
           usage_bytes: number | null
           usage_checked_at: string | null
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           archived_at?: string | null
@@ -391,6 +466,7 @@ export type Database = {
           status: string
           storage_connection_id: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -459,9 +535,10 @@ export type Database = {
           storage_connection_id: string
           updated_at: string
           upload_status: string
-          uploaded_parts: Json
+          uploaded_parts: NonNullable<Json>
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           chunk_size: number
           content_type: string
@@ -481,7 +558,7 @@ export type Database = {
           storage_connection_id: string
           updated_at?: string
           upload_status?: string
-          uploaded_parts?: Json
+          uploaded_parts?: NonNullable<Json>
           user_id?: string | null
         }
         Update: {
@@ -503,7 +580,7 @@ export type Database = {
           storage_connection_id?: string
           updated_at?: string
           upload_status?: string
-          uploaded_parts?: Json
+          uploaded_parts?: NonNullable<Json>
           user_id?: string | null
         }
         Relationships: [
@@ -531,6 +608,7 @@ export type Database = {
           series_id: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -570,6 +648,7 @@ export type Database = {
           updated_at: string
           views: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string
@@ -600,6 +679,239 @@ export type Database = {
         }
         Relationships: []
       }
+      storage_buckets: {
+        Row: {
+          archived_at: string | null
+          bucket_id: string
+          bucket_name: string
+          capacity_bytes: number | null
+          cdn_url: string
+          connection_status: string
+          created_at: string
+          endpoint_url: string
+          id: string
+          is_enabled: boolean
+          last_sync_at: string | null
+          priority: number
+          provider_id: string
+          region: string
+          storage_name: string
+          warning_bytes: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          bucket_id: string
+          bucket_name: string
+          capacity_bytes?: number | null
+          cdn_url?: string
+          connection_status?: string
+          created_at?: string
+          endpoint_url: string
+          id?: string
+          is_enabled?: boolean
+          last_sync_at?: string | null
+          priority?: number
+          provider_id: string
+          region: string
+          storage_name: string
+          warning_bytes?: number | null
+        }
+        Update: {
+          archived_at?: string | null
+          bucket_id?: string
+          bucket_name?: string
+          capacity_bytes?: number | null
+          cdn_url?: string
+          connection_status?: string
+          created_at?: string
+          endpoint_url?: string
+          id?: string
+          is_enabled?: boolean
+          last_sync_at?: string | null
+          priority?: number
+          provider_id?: string
+          region?: string
+          storage_name?: string
+          warning_bytes?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "storage_buckets_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "storage_providers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      storage_credentials: {
+        Row: {
+          bucket_id: string
+          encrypted_credentials: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          bucket_id: string
+          encrypted_credentials: string
+          updated_at?: string
+        }
+        Update: {
+          bucket_id?: string
+          encrypted_credentials?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "storage_credentials_bucket_id_fkey"
+            columns: ["bucket_id"]
+            isOneToOne: true
+            referencedRelation: "storage_buckets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      storage_providers: {
+        Row: {
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          id: string
+          name: string
+        }
+        Update: {
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      storage_uploads: {
+        Row: {
+          bucket_id: string
+          chunk_size: number
+          content_type: string
+          created_at: string
+          description: string
+          file_last_modified: number
+          file_name: string
+          file_size: number
+          id: string
+          is_premium: boolean
+          last_error: string | null
+          media_kind: string
+          movie_id: string | null
+          object_key: string
+          poster_url: string
+          status: string
+          thumbnail_url: string
+          title: string
+          updated_at: string
+          upload_id: string
+          uploaded_parts: NonNullable<Json>
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          bucket_id: string
+          chunk_size: number
+          content_type: string
+          created_at?: string
+          description?: string
+          file_last_modified: number
+          file_name: string
+          file_size: number
+          id?: string
+          is_premium?: boolean
+          last_error?: string | null
+          media_kind?: string
+          movie_id?: string | null
+          object_key: string
+          poster_url?: string
+          status?: string
+          thumbnail_url?: string
+          title: string
+          updated_at?: string
+          upload_id: string
+          uploaded_parts?: NonNullable<Json>
+          user_id: string
+        }
+        Update: {
+          bucket_id?: string
+          chunk_size?: number
+          content_type?: string
+          created_at?: string
+          description?: string
+          file_last_modified?: number
+          file_name?: string
+          file_size?: number
+          id?: string
+          is_premium?: boolean
+          last_error?: string | null
+          media_kind?: string
+          movie_id?: string | null
+          object_key?: string
+          poster_url?: string
+          status?: string
+          thumbnail_url?: string
+          title?: string
+          updated_at?: string
+          upload_id?: string
+          uploaded_parts?: NonNullable<Json>
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "storage_uploads_bucket_id_fkey"
+            columns: ["bucket_id"]
+            isOneToOne: false
+            referencedRelation: "storage_buckets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "storage_uploads_movie_id_fkey"
+            columns: ["movie_id"]
+            isOneToOne: false
+            referencedRelation: "b2_movies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      storage_usage: {
+        Row: {
+          bucket_id: string
+          file_count: number | null
+          measured_at: string
+          storage_bytes: number | null
+          warning_active: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          bucket_id: string
+          file_count?: number | null
+          measured_at?: string
+          storage_bytes?: number | null
+          warning_active?: boolean
+        }
+        Update: {
+          bucket_id?: string
+          file_count?: number | null
+          measured_at?: string
+          storage_bytes?: number | null
+          warning_active?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "storage_usage_bucket_id_fkey"
+            columns: ["bucket_id"]
+            isOneToOne: true
+            referencedRelation: "storage_buckets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subscription_plans: {
         Row: {
           created_at: string
@@ -612,6 +924,7 @@ export type Database = {
           plan_type: string
           price: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           duration_days: number
@@ -643,6 +956,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -668,6 +982,7 @@ export type Database = {
           starts_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           expires_at: string
@@ -720,6 +1035,7 @@ export type Database = {
           video_url: string
           views: number
         }
+        ComputedFields: never
         Insert: {
           ad_duration?: number
           ad_url?: string
@@ -757,6 +1073,7 @@ export type Database = {
           series_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -776,6 +1093,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      b2_playback_target: {
+        Args: { _episode_id: string; _movie_id: string; _user_id: string }
+        Returns: {
+          bucket_id: string
+          object_key: string
+          subtitle_key: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

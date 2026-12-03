@@ -27,7 +27,7 @@ const SeriesDetail = () => {
   const [seasonDropdownOpen, setSeasonDropdownOpen] = useState(false);
 
   const handleWatch = async (episode: Episode | undefined) => {
-    if (!episode?.videoUrl && !episode?.r2MovieId) return;
+    if (!episode?.videoUrl && !episode?.r2MovieId && !episode?.b2MovieId) return;
     if (episode?.isPremium && !isPremium) {
       toast.error("এটি VIP কন্টেন্ট। প্রিমিয়াম সাবস্ক্রিপশন কিনুন!");
       navigate("/pricing");
@@ -39,6 +39,7 @@ const SeriesDetail = () => {
       return;
     }
 
+    if(episode.b2MovieId){navigate(`/movies/b2/${episode.b2MovieId}?episode=${encodeURIComponent(episode.id)}`);return;}
     let videoUrl = episode.videoUrl;
     if (episode.r2MovieId) {
       const { data, error } = await supabase.functions.invoke("r2-customer-playback", {
@@ -251,9 +252,9 @@ const SeriesDetail = () => {
                         onClick={() => void handleWatch(currentEp)}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-[10px] font-semibold hover:brightness-110 transition-all"
                       >
-                        <Play size={10} /> {currentEp.videoUrl || currentEp.r2MovieId ? "Watch Now" : "ভিডিও নেই"}
+                        <Play size={10} /> {currentEp.videoUrl || currentEp.r2MovieId || currentEp.b2MovieId ? "Watch Now" : "ভিডিও নেই"}
                       </button>
-                      {!currentEp.isPremium && currentEp.videoUrl && !currentEp.r2MovieId && (
+                      {!currentEp.isPremium && currentEp.videoUrl && !currentEp.r2MovieId && !currentEp.b2MovieId && (
                         <a href={currentEp.videoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-secondary text-secondary-foreground text-[10px] font-semibold hover:bg-secondary/80 transition-all">
                           <Download size={10} /> ডাউনলোড
                         </a>

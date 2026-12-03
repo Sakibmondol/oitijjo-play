@@ -53,6 +53,7 @@ async function fetchAllSeries(): Promise<Series[]> {
             isPremium: ep.is_premium,
             videoUrl: ep.video_url || undefined,
             r2MovieId: ep.r2_movie_id || undefined,
+            b2MovieId: ep.b2_movie_id || undefined,
           })),
       }));
 
@@ -146,6 +147,7 @@ export const SeriesProvider = ({ children }: { children: ReactNode }) => {
           is_premium: ep.isPremium,
           video_url: ep.videoUrl || "",
           r2_movie_id: ep.r2MovieId || null,
+          b2_movie_id: ep.b2MovieId || null,
         }));
         const { error: epErr } = await adminAuth.from("episodes").insert(epInserts);
         if (epErr) throw epErr;
@@ -205,6 +207,7 @@ export const SeriesProvider = ({ children }: { children: ReactNode }) => {
             is_premium: ep.isPremium,
             video_url: ep.videoUrl || "",
             r2_movie_id: ep.r2MovieId || null,
+            b2_movie_id: ep.b2MovieId || null,
           }));
           const { error: epErr } = await adminAuth.from("episodes").insert(epInserts);
           if (epErr) throw epErr;

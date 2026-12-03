@@ -4,10 +4,10 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import MovieCard from "@/components/MovieCard";
 import { Button } from "@/components/ui/button";
-import { useR2Movies } from "@/hooks/useR2Movies";
+import { useMovieCatalog } from "@/hooks/useMovieCatalog";
 
 const Movies = () => {
-  const { movies, isLoading, isError, refetch, user } = useR2Movies();
+  const { movies, isLoading, isError, refetch, user } = useMovieCatalog();
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />

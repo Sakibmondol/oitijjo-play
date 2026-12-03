@@ -14,6 +14,7 @@ export interface Episode {
   isPremium: boolean;
   videoUrl?: string;
   r2MovieId?: string;
+  b2MovieId?: string;
 }
 
 export interface Season {

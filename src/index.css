@@ -37,6 +37,7 @@ a[href*="lovable.dev"][id*="badge"] {
     --accent-foreground: 0 0% 100%;
 
     --destructive: 0 84% 60%;
+    --storage-success: 145 65% 48%;
     --destructive-foreground: 210 40% 98%;
 
     --border: 220 15% 18%;
@@ -81,6 +82,7 @@ a[href*="lovable.dev"][id*="badge"] {
 }
 
 @layer utilities {
+  .text-storage-success { color: hsl(var(--storage-success)); }
   .text-gradient {
     @apply bg-clip-text text-transparent;
     background-image: var(--gradient-accent);

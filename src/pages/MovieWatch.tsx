@@ -1,16 +1,23 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useLocation, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Film, LoaderCircle, Lock } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import MovieCard from "@/components/MovieCard";
 import { Button } from "@/components/ui/button";
-import { requestMovieStream, useR2Movies } from "@/hooks/useR2Movies";
+import { requestMovieStream } from "@/hooks/useR2Movies";
+import {useMovieCatalog} from '@/hooks/useMovieCatalog';
+import {supabase} from '@/integrations/supabase/client';
 
 const MovieWatch = () => {
   const { id = "" } = useParams();
-  const { movies, isLoading, user } = useR2Movies();
-  const movie = movies.find((m) => m.id === id);
+  const { movies, isLoading, user } = useMovieCatalog();
+  const location=useLocation();
+  const [params]=useSearchParams();
+  const b2=location.pathname.startsWith('/movies/b2/');
+  const episodeId=params.get('episode');
+  const [subtitle,setSubtitle]=useState<string|null>(null);
+  const movie = movies.find((m) => m.id === id && (b2 ? m.provider === 'b2' : m.provider !== 'b2'));
   const [src, setSrc] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -18,12 +25,17 @@ const MovieWatch = () => {
     setSrc(null); setError(null);
     if (!user || !id) return;
     let cancelled = false;
-    requestMovieStream(id)
+    const stream = b2 ? supabase.functions.invoke('b2-customer-playback',{body:{movieId:id,...(episodeId?{episodeId}:{})}}).then(async({data,error})=>{
+      if(error){const detail='context' in error && error.context instanceof Response?await error.context.json().catch(()=>null):null;throw new Error(detail?.error||error.message);}
+      if(typeof data?.url!=='string')throw new Error('B2 ভিডিও চালু করা যায়নি।');
+      if(!cancelled)setSubtitle(data.subtitleUrl??null);return data.url as string;
+    }):requestMovieStream(id);
+    stream
       .then((url) => { if (!cancelled) setSrc(url); })
       .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : "ভিডিও চালু করা যায়নি।"); });
     window.scrollTo({ top: 0 });
     return () => { cancelled = true; };
-  }, [id, user?.id]);
+  }, [id, user?.id,b2,episodeId]);
 
   const others = movies.filter((m) => m.id !== id);
 
@@ -41,8 +53,12 @@ const MovieWatch = () => {
                   <Button asChild size="sm" className="relative"><Link to="/auth">লগইন করুন</Link></Button>
                 </div>
               ) : src ? (
-                <video key={src} src={src} controls autoPlay playsInline controlsList="nodownload" disablePictureInPicture={false}
-                  onContextMenu={(e) => e.preventDefault()} poster={movie?.poster_url || undefined} className="h-full w-full" />
+                <video key={src} src={src} crossOrigin={b2?'anonymous':undefined} controls autoPlay playsInline controlsList="nodownload" disablePictureInPicture={false}
+                  onContextMenu={(e) => e.preventDefault()} poster={movie?.poster_url || undefined} className="h-full w-full"
+                  onLoadedMetadata={e=>{if(!b2)return;const position=Number(localStorage.getItem(`b2-watch-${id}`));if(position>0&&position<e.currentTarget.duration-5)e.currentTarget.currentTime=position;}}
+                  onTimeUpdate={e=>{if(b2&&Number.isFinite(e.currentTarget.currentTime))localStorage.setItem(`b2-watch-${id}`,String(e.currentTarget.currentTime));}}>
+                  {subtitle&&<track src={subtitle} kind="subtitles" srcLang="bn" label="সাবটাইটেল"/>}
+                </video>
               ) : error ? (
                 <div role="alert" className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-sm">
                   {movie?.is_premium && <Lock className="text-primary" />}

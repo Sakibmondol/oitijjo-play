@@ -34,6 +34,7 @@ import AdminR2Storage from "./pages/admin/AdminR2Storage.tsx";
 import WatchAdInterstitial from "./pages/WatchAdInterstitial.tsx";
 import Movies from "./pages/Movies.tsx";
 import MovieWatch from "./pages/MovieWatch.tsx";
+import AdminB2Storage from "./pages/admin/AdminB2Storage";
 
 const queryClient = new QueryClient();
 
@@ -53,6 +54,7 @@ const App = () => (
               <Route path="/series/:id" element={<SeriesDetail />} />
               <Route path="/movies" element={<Movies />} />
               <Route path="/movies/:id" element={<MovieWatch />} />
+              <Route path="/movies/b2/:id" element={<MovieWatch />} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="/watchlist" element={<Watchlist />} />
@@ -73,6 +75,7 @@ const App = () => (
               <Route path="/admin/packages" element={<AdminPackages />} />
               <Route path="/admin/settings" element={<AdminSettings />} />
               <Route path="/admin/storage/:connectionId?" element={<AdminR2Storage />} />
+              <Route path="/admin/b2-storage" element={<AdminB2Storage />} />
               <Route path="/watch" element={<WatchAdInterstitial />} />
               <Route path="*" element={<NotFound />} />
             </Routes>

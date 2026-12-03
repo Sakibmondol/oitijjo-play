@@ -1,9 +1,9 @@
 import { Link } from "react-router-dom";
 import MovieCard from "@/components/MovieCard";
-import { useR2Movies } from "@/hooks/useR2Movies";
+import { useMovieCatalog } from "@/hooks/useMovieCatalog";
 
 const MoviesRow = () => {
-  const { movies } = useR2Movies();
+  const { movies } = useMovieCatalog();
   if (movies.length === 0) return null;
   return (
     <section className="mb-6 px-4">
