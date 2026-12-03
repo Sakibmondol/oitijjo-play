@@ -1,5 +1,8 @@
 # Roadmap
 
+- [ ] Add independent Backblaze B2 multi-bucket administration, encrypted connections, multipart media uploads, protected playback, provider selection, and honest usage reporting without changing existing R2 records or functionality.
+- [ ] Verify real B2 connection, upload, range/seek playback, and admin/customer flows; requires a working B2 bucket connection.
+
 - [x] Add direct R2 upload for series episodes in both admin add/edit forms, linking completed catalog IDs while preserving external links; home catalog titles/posters remain public.
 - [x] Show R2 catalog movies (public titles/posters) on the customer home page; playback requires sign-in.
 - [ ] Verify the admin R2 movie list in its isolated admin session; that session is not available in this preview check.
