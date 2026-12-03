@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Add series-specific banner targeting in admin and ensure customer pages show only matching active banners; verify global placements remain unchanged.
+
 - [x] Read the official TeraBox documentation and add an isolated admin readiness page; OAuth, three-stage uploads and HLS are documented, but download URLs require account tokens and must not be exposed.
 - [ ] Verify approved TeraBox Open Platform app credentials, account upload access and file limits; waiting for the owner's confirmation and approved credentials.
 - [ ] Implement and test TeraBox connection, upload/completion, metadata and protected playback after approved account access is verified; no active TeraBox upload/provider or credential capture yet, R2/B2 unchanged.
