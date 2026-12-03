@@ -49,7 +49,7 @@ async function fetchAllSeries(): Promise<Series[]> {
             number: ep.number,
             title: ep.title,
             duration: ep.duration,
-            thumbnail: s.thumbnail || "/placeholder.svg",
+            thumbnail: ep.thumbnail || s.thumbnail || "/placeholder.svg",
             isPremium: ep.is_premium,
             videoUrl: ep.video_url || undefined,
             r2MovieId: ep.r2_movie_id || undefined,
