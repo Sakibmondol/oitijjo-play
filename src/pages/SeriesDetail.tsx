@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Star, Play, Lock, Clock, Calendar, Download, ChevronDown, Eye, Heart } from "lucide-react";
+import { ArrowLeft, Star, Play, Lock, Clock, Calendar, Download, ChevronDown, Eye, Heart, LoaderCircle, X } from "lucide-react";
 import { motion } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -25,6 +25,35 @@ const SeriesDetail = () => {
   const [selectedSeason, setSelectedSeason] = useState(0);
   const [selectedEpisode, setSelectedEpisode] = useState(0);
   const [seasonDropdownOpen, setSeasonDropdownOpen] = useState(false);
+  const [player, setPlayer] = useState<{ episodeId: string; title: string; poster?: string; src?: string; subtitle?: string | null; b2?: boolean; error?: string } | null>(null);
+  const playerRef = useRef<HTMLDivElement>(null);
+  const playRequest = useRef(0);
+
+  const functionError = async (error: unknown, fallback: string) => {
+    if (error && typeof error === "object" && "context" in error && (error as { context: unknown }).context instanceof Response) {
+      const detail = await ((error as { context: Response }).context.clone().json().catch(() => null)) as { error?: string } | null;
+      if (detail?.error) return detail.error;
+    }
+    return fallback;
+  };
+
+  // Stored (R2/B2) episodes play inside the page, like movies — the video link is never shown.
+  const playInApp = async (episode: Episode) => {
+    const request = ++playRequest.current;
+    setPlayer({ episodeId: episode.id, title: episode.title, poster: episode.thumbnail });
+    requestAnimationFrame(() => playerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
+    const fn = episode.b2MovieId ? "b2-customer-playback" : "r2-customer-playback";
+    const { data, error } = await supabase.functions.invoke(fn, {
+      body: { movieId: episode.b2MovieId || episode.r2MovieId, episodeId: episode.id },
+    });
+    if (request !== playRequest.current) return;
+    if (error || !data || typeof data.url !== "string") {
+      const message = await functionError(error, "ভিডিও চালু করা যায়নি।");
+      setPlayer({ episodeId: episode.id, title: episode.title, poster: episode.thumbnail, error: message });
+      return;
+    }
+    setPlayer({ episodeId: episode.id, title: episode.title, poster: episode.thumbnail, src: data.url, subtitle: data.subtitleUrl ?? null, b2: Boolean(episode.b2MovieId) });
+  };
 
   const handleWatch = async (episode: Episode | undefined) => {
     if (!episode?.videoUrl && !episode?.r2MovieId && !episode?.b2MovieId) return;
@@ -39,27 +68,8 @@ const SeriesDetail = () => {
       return;
     }
 
-    if(episode.b2MovieId){navigate(`/movies/b2/${episode.b2MovieId}?episode=${encodeURIComponent(episode.id)}`);return;}
-    let videoUrl = episode.videoUrl;
-    if (episode.r2MovieId) {
-      const { data, error } = await supabase.functions.invoke("r2-customer-playback", {
-        body: { movieId: episode.r2MovieId, episodeId: episode.id },
-      });
-      if (error || !data || typeof data.url !== "string") {
-        if (episode.videoUrl) {
-          toast.message("R2 ভিডিও লিংক পাওয়া যায়নি; আগের ভিডিও লিংকটি খোলা হচ্ছে।");
-          videoUrl = episode.videoUrl;
-        } else {
-          let message = "ভিডিওর নিরাপদ লিংক তৈরি হয়নি।";
-          if (error && "context" in error && error.context instanceof Response) {
-            const detail = await error.context.clone().json().catch(() => null) as { error?: string } | null;
-            if (detail?.error) message = detail.error;
-          }
-          toast.error(message);
-          return;
-        }
-      } else videoUrl = data.url;
-    }
+    if (episode.r2MovieId || episode.b2MovieId) { await playInApp(episode); return; }
+    const videoUrl = episode.videoUrl;
     if (!videoUrl) return;
     if (isPremium) window.open(videoUrl, "_blank", "noopener,noreferrer");
     else navigate(`/watch?video=${encodeURIComponent(videoUrl)}`);
@@ -215,6 +225,29 @@ const SeriesDetail = () => {
                 </button>
               ))}
             </div>
+
+            {/* In-app player for stored episodes */}
+            {player && (
+              <div ref={playerRef} className="mb-4">
+                <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black">
+                  {player.src ? (
+                    <video key={player.src} src={player.src} crossOrigin={player.b2 ? "anonymous" : undefined} controls autoPlay playsInline controlsList="nodownload"
+                      onContextMenu={(e) => e.preventDefault()} poster={player.poster || undefined} className="h-full w-full">
+                      {player.subtitle && <track src={player.subtitle} kind="subtitles" srcLang="bn" label="সাবটাইটেল" />}
+                    </video>
+                  ) : player.error ? (
+                    <div role="alert" className="flex h-full items-center justify-center px-6 text-center text-sm text-foreground">{player.error}</div>
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-sm text-muted-foreground"><LoaderCircle className="mr-2 animate-spin" size={18} /> ভিডিও লোড হচ্ছে…</div>
+                  )}
+                  <button onClick={() => { playRequest.current++; setPlayer(null); }} aria-label="প্লেয়ার বন্ধ করুন"
+                    className="absolute right-2 top-2 rounded-full bg-background/70 p-1.5 text-foreground hover:bg-background">
+                    <X size={14} />
+                  </button>
+                </div>
+                <p className="mt-1.5 text-xs font-semibold text-foreground line-clamp-1">এখন চলছে: {player.title}</p>
+              </div>
+            )}
 
             {/* Selected Episode Card */}
             {currentEp && (
