@@ -1,6 +1,6 @@
 # Roadmap
 
-- [ ] Add direct R2 upload for series episodes and make uploaded R2 videos visible from the home page; catalog titles/posters are now public (user chose everyone); episode upload still open.
+- [x] Add direct R2 upload for series episodes in both admin add/edit forms, linking completed catalog IDs while preserving external links; home catalog titles/posters remain public.
 - [x] Show R2 catalog movies (public titles/posters) on the customer home page; playback requires sign-in.
 - [ ] Verify the admin R2 movie list in its isolated admin session; that session is not available in this preview check.
 
@@ -25,7 +25,7 @@
 - [x] Add the admin Cloudflare R2 movie-storage page, bucket usage display, video listing, and upload flow with the 20 GB display-only reference.
 - [x] Verify live Cloudflare R2 access: GraphQL analytics returns bucket usage metrics and the configured R2 S3 key can list objects. The separate REST bucket/account-metrics endpoints returned 403, so the page uses the working analytics and S3 paths.
 - [x] Verify the signed-in admin page, live metrics request, CORS confirmation dialog, video file selection, mobile layout, and upload gating.
-- [ ] Run a real new R2 video upload and confirm customer visibility; waiting for a video file to test.
+- [x] Run a real new R2 episode video upload, save its movie ID through the series form, read it back in the edit form, and verify signed-in customer playback; temporary test series and R2 object removed afterward.
 - [x] Review R2 upload-permission paths: only the authenticated admin R2 page requests a temporary video-upload link and then sends the selected file directly to R2; a separate admin confirmation controls bucket CORS, and there is no silent background upload path.
 - [x] Confirm the selected-site CORS update after admin confirmation; existing CORS rules were preserved.
 - [x] Confirm CORS setup failure: S3-key CORS read returned 403. Switch the confirmation flow to Cloudflare's CORS API with an existing-rule-preserving update and explicit permission errors; keep actual bucket changes gated by the admin confirmation.

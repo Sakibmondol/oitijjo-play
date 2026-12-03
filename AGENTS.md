@@ -10,3 +10,4 @@
 - Serve customer R2 movie listings through a narrow server projection and signal catalog changes with private, data-free Realtime broadcasts; keep R2 object locations out of customer responses.
 - Share customer R2 catalog reads through a reusable hook for home and movie pages; the title/poster listing is public (user chose visibility for everyone) while playback stays sign-in gated, and live updates run only for signed-in viewers because the Realtime channel is private.
 - When a storage's selected Cloudflare connector slot gets 401/403, retry the other linked slots so a wrong account choice never blocks CORS or metrics.
+- Use the shared episode-upload dialog and multipart helper on series add/edit; link only server-confirmed completed catalog IDs into the draft and preserve external URLs, so both screens retain the same protected playback and CORS checks.

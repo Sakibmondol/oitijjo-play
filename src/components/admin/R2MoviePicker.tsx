@@ -26,17 +26,18 @@ export function R2MoviePicker({ value, onChange }: { value: string; onChange: (m
     };
     void loadMovies();
     return () => { active = false; };
-  }, []);
+  }, [value]);
 
   return (
     <div className="space-y-1.5">
       <label className="text-[10px] font-medium text-muted-foreground">R2 মুভি (ঐচ্ছিক)</label>
-      <Select value={value || "external"} onValueChange={(next) => onChange(next === "external" ? "" : next)}>
+      <Select value={value || "external"} onValueChange={(next) => { if (next) onChange(next === "external" ? "" : next); }}>
         <SelectTrigger aria-label="R2 মুভি বেছে নিন" className="h-9 text-xs">
           <SelectValue placeholder={loading ? "মুভি লোড হচ্ছে…" : "R2 মুভি বেছে নিন"} />
         </SelectTrigger>
         <SelectContent className="max-h-[70vh]">
           <SelectItem value="external">আগের ভিডিও লিংক</SelectItem>
+          {value && !movies.some((movie) => movie.id === value) && <SelectItem value={value}>আপলোড করা পর্বের ভিডিও</SelectItem>}
           {movies.map((movie) => <SelectItem key={movie.id} value={movie.id}><span className="flex min-w-0 items-center gap-2"><span className="grid h-9 w-7 shrink-0 place-items-center overflow-hidden bg-secondary">{movie.poster_url ? <img src={movie.poster_url} alt="" className="h-full w-full object-cover" /> : null}</span><span className="min-w-0"><span className="block truncate">{movie.title}{movie.is_premium ? " · VIP" : ""}</span>{movie.description ? <span className="block truncate text-[10px] text-muted-foreground">{movie.description}</span> : null}</span></span></SelectItem>)}
         </SelectContent>
       </Select>

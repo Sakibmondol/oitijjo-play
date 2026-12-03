@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, Trash2, ChevronDown, ChevronUp, Save } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, ChevronDown, ChevronUp, Save, CloudUpload } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useSeries } from "@/context/SeriesContext";
 import type { Season } from "@/data/series";
 import BengaliSummaryDraft from "@/components/admin/BengaliSummaryDraft";
 import type { SummaryInput } from "@/lib/series-summary";
 import { R2MoviePicker } from "@/components/admin/R2MoviePicker";
+import { EpisodeR2Upload, type EpisodeUploadTarget } from "@/components/admin/EpisodeR2Upload";
+import { Button } from "@/components/ui/button";
 
 interface EpisodeForm { title: string; duration: string; isPremium: boolean; videoUrl: string; r2MovieId: string; }
 interface SeasonForm { title: string; episodes: EpisodeForm[]; isOpen: boolean; }
@@ -16,6 +18,7 @@ const AdminSeriesAdd = () => {
   const { toast } = useToast();
   const { addSeries } = useSeries();
   const [saving, setSaving] = useState(false);
+  const [uploadTarget, setUploadTarget] = useState<EpisodeUploadTarget | null>(null);
   const [title, setTitle] = useState("");
   const [genre, setGenre] = useState("");
   const [releaseDate, setReleaseDate] = useState("");
@@ -37,6 +40,7 @@ const AdminSeriesAdd = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploadTarget) return;
     setSaving(true);
     try {
       const builtSeasons: Season[] = seasons.map((s, si) => ({
@@ -141,6 +145,9 @@ const AdminSeriesAdd = () => {
                         <R2MoviePicker value={ep.r2MovieId} onChange={(r2MovieId) => {
                           updateEpisode(si, ei, "r2MovieId", r2MovieId);
                         }} />
+                        <Button type="button" variant="outline" size="sm" className="w-full text-xs" onClick={() => setUploadTarget({ season: si, episode: ei, title: `${title || "সিরিজ"} · ${season.title} · ${ep.title || `পর্ব ${ei + 1}`}`, posterUrl: thumbnailPreview || "", isPremium: ep.isPremium })}>
+                          <CloudUpload size={14} /> পর্বের ভিডিও R2-তে আপলোড
+                        </Button>
                       </div>
                     ))}
                     <button type="button" onClick={() => addEpisode(si)} className="flex items-center gap-1 text-[10px] text-primary hover:underline w-full justify-center py-1.5"><Plus size={11} /> এপিসোড</button>
@@ -150,11 +157,16 @@ const AdminSeriesAdd = () => {
             ))}
           </div>
 
-          <button type="submit" disabled={saving} className="w-full flex items-center justify-center gap-1.5 bg-primary text-primary-foreground font-semibold py-2.5 rounded-xl text-xs hover:opacity-90 transition-opacity disabled:opacity-50">
+          <button type="submit" disabled={saving || Boolean(uploadTarget)} className="w-full flex items-center justify-center gap-1.5 bg-primary text-primary-foreground font-semibold py-2.5 rounded-xl text-xs hover:opacity-90 transition-opacity disabled:opacity-50">
             <Save size={14} /> {saving ? "সেভ হচ্ছে..." : "সিরিজ সেভ করুন"}
           </button>
         </form>
       </div>
+      <EpisodeR2Upload target={uploadTarget} onClose={() => setUploadTarget(null)} onComplete={(movieId) => {
+        if (!uploadTarget) return;
+        setSeasons((current) => current.map((season, si) => si === uploadTarget.season ? { ...season, episodes: season.episodes.map((episode, ei) => ei === uploadTarget.episode ? { ...episode, title: episode.title || `পর্ব ${ei + 1}`, r2MovieId: movieId } : episode) } : season));
+        setUploadTarget(null);
+      }} />
     </div>
   );
 };
