@@ -13,3 +13,4 @@
 - Use the shared episode-upload dialog and multipart helper on series add/edit; link only server-confirmed completed catalog IDs into the draft and preserve external URLs, so both screens retain the same protected playback and CORS checks.
 - Keep B2 buckets, encrypted credentials, uploads and movies in independent storage tables and B2 functions; combine only safe catalog metadata and dispatch uploads/playback by provider so R2 records and behavior remain unchanged.
 - B2 automatic selection uses enabled healthy storage, priority and explicit admin limits; missing billing metrics remain unavailable rather than invented, and server-side multipart completion verifies provider parts and final object size before idempotent catalog upsert.
+- Keep TeraBox unavailable for uploads and publication until approved Open Platform credentials, account upload access and playback compatibility are verified; documented token-bearing download URLs must never reach viewers.

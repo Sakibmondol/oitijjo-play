@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Read the official TeraBox documentation and add an isolated admin readiness page; OAuth, three-stage uploads and HLS are documented, but download URLs require account tokens and must not be exposed.
+- [ ] Verify approved TeraBox Open Platform app credentials, account upload access and file limits; waiting for the owner's confirmation and approved credentials.
+- [ ] Implement and test TeraBox connection, upload/completion, metadata and protected playback after approved account access is verified; no active TeraBox upload/provider or credential capture yet, R2/B2 unchanged.
+
 - [x] Add independent Backblaze B2 multi-bucket administration, encrypted connections, multipart media uploads, protected playback, provider selection, and honest unavailable-metric reporting without changing existing R2 records or functionality; signed-in desktop/mobile admin checks and 27 focused tests pass.
 - [ ] Verify real B2 connection, upload, range/seek playback, and admin/customer flows; requires a working B2 bucket connection.
 

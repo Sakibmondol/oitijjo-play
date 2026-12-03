@@ -40,6 +40,7 @@ const sidebarItems = [
   { icon: Package, label: "প্যাকেজ সেটিংস", path: "/admin/packages" },
   { icon: HardDrive, label: "R2 স্টোরেজ", path: "/admin/storage" },
   { icon: HardDrive, label: "Backblaze B2", path: "/admin/b2-storage" },
+  { icon: HardDrive, label: "TeraBox", path: "/admin/terabox-storage" },
   { icon: Settings, label: "সেটিংস", path: "/admin/settings" },
 ];
 
@@ -117,7 +118,7 @@ export function R2AdminSidebar({ children, activeConnectionId }: { children: Rea
         <header className="sticky top-0 z-40 glass border-b border-border px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Button type="button" variant="ghost" size="icon" aria-label="মেনু খুলুন" onClick={() => setSidebarOpen(true)} className="lg:hidden text-foreground"><Menu size={20} /></Button>
-            <h2 className="font-display text-lg tracking-wide">{location.pathname.startsWith('/admin/b2-storage') ? 'Backblaze B2' : 'R2 স্টোরেজ'}</h2>
+            <h2 className="font-display text-lg tracking-wide">{location.pathname.startsWith('/admin/terabox-storage') ? 'TeraBox' : location.pathname.startsWith('/admin/b2-storage') ? 'Backblaze B2' : 'R2 স্টোরেজ'}</h2>
           </div>
           <Link to="/admin/series" className="text-xs text-muted-foreground hover:text-foreground">সিরিজে ফিরুন</Link>
         </header>

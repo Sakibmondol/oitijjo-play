@@ -35,6 +35,7 @@ import WatchAdInterstitial from "./pages/WatchAdInterstitial.tsx";
 import Movies from "./pages/Movies.tsx";
 import MovieWatch from "./pages/MovieWatch.tsx";
 import AdminB2Storage from "./pages/admin/AdminB2Storage";
+import AdminTeraBoxStorage from "./pages/admin/AdminTeraBoxStorage";
 
 const queryClient = new QueryClient();
 
@@ -76,6 +77,7 @@ const App = () => (
               <Route path="/admin/settings" element={<AdminSettings />} />
               <Route path="/admin/storage/:connectionId?" element={<AdminR2Storage />} />
               <Route path="/admin/b2-storage" element={<AdminB2Storage />} />
+              <Route path="/admin/terabox-storage" element={<AdminTeraBoxStorage />} />
               <Route path="/watch" element={<WatchAdInterstitial />} />
               <Route path="*" element={<NotFound />} />
             </Routes>

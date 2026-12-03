@@ -23,6 +23,7 @@ const sidebarItems = [
   { icon: Package, label: "প্যাকেজ সেটিংস", path: "/admin/packages" },
   { icon: HardDrive, label: "R2 স্টোরেজ", path: "/admin/storage" },
   { icon: HardDrive, label: "Backblaze B2", path: "/admin/b2-storage" },
+  { icon: HardDrive, label: "TeraBox", path: "/admin/terabox-storage" },
   { icon: Settings, label: "সেটিংস", path: "/admin/settings" },
 ];
 
