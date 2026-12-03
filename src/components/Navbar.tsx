@@ -5,6 +5,7 @@ import NotificationDropdown from "./NotificationDropdown";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSeries } from "@/context/SeriesContext";
 import { useAuth } from "@/context/AuthContext";
+import { useMovieCatalog } from "@/hooks/useMovieCatalog";
 
 const Navbar = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -22,6 +23,11 @@ const Navbar = () => {
         s.genre.some((g) => g.toLowerCase().includes(searchQuery.toLowerCase()))
       )
     : [];
+  const { movies } = useMovieCatalog();
+  const filteredMovies = searchQuery.trim()
+    ? movies.filter((m) => m.title.toLowerCase().includes(searchQuery.toLowerCase())).slice(0, 10)
+    : [];
+  const hasResults = filtered.length > 0 || filteredMovies.length > 0;
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -33,11 +39,11 @@ const Navbar = () => {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const handleSelect = (id: string) => {
+  const handleSelect = (id: string, path = `/series/${id}`) => {
     setSearchQuery("");
     setShowResults(false);
     setIsSearchOpen(false);
-    navigate(`/series/${id}`);
+    navigate(path);
   };
 
   return (
@@ -77,7 +83,7 @@ const Navbar = () => {
                 )}
               </AnimatePresence>
 
-              {showResults && filtered.length > 0 && isSearchOpen && (
+              {showResults && hasResults && isSearchOpen && (
                 <div className="absolute right-0 top-full mt-2 w-72 max-h-80 overflow-y-auto bg-card border border-border rounded-xl shadow-xl z-50">
                   {filtered.map((s) => (
                     <button
@@ -92,12 +98,25 @@ const Navbar = () => {
                       </div>
                     </button>
                   ))}
+                  {filteredMovies.map((m) => (
+                    <button
+                      key={`${m.provider}-${m.id}`}
+                      onClick={() => handleSelect(m.id, m.provider === "b2" ? `/movies/b2/${m.id}` : `/movies/${m.id}`)}
+                      className="w-full flex items-center gap-3 p-3 hover:bg-secondary/50 transition-colors text-left"
+                    >
+                      {m.poster_url ? <img src={m.poster_url} alt={m.title} className="w-10 h-14 object-cover rounded-md" /> : <div className="w-10 h-14 rounded-md bg-secondary" />}
+                      <div>
+                        <p className="text-sm font-medium text-foreground line-clamp-1">{m.title}</p>
+                        <p className="text-[10px] text-muted-foreground">মুভি{m.is_premium ? " · VIP" : ""}</p>
+                      </div>
+                    </button>
+                  ))}
                 </div>
               )}
 
-              {showResults && searchQuery.trim() && filtered.length === 0 && isSearchOpen && (
+              {showResults && searchQuery.trim() && !hasResults && isSearchOpen && (
                 <div className="absolute right-0 top-full mt-2 w-72 bg-card border border-border rounded-xl shadow-xl z-50 p-4 text-center text-sm text-muted-foreground">
-                  কোনো সিরিজ পাওয়া যায়নি
+                  কোনো সিরিজ বা মুভি পাওয়া যায়নি
                 </div>
               )}
             </div>

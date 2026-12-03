@@ -1,3 +1,4 @@
+import { PosterUpload } from "@/components/admin/PosterUpload";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Activity, Archive, ChevronRight, CloudUpload, ExternalLink, FileVideo2, HardDrive, KeyRound, LoaderCircle, Pencil, Plus, RefreshCw, ShieldAlert, Trash2, Upload, X } from "lucide-react";
@@ -549,7 +550,7 @@ const AdminR2Storage = () => {
                     <div className="space-y-3">
                       <div><label className="mb-1 block text-[11px]">মুভির নাম</label><Input value={movieTitle} onChange={(event) => setMovieTitle(event.target.value)} maxLength={255} placeholder="খালি রাখলে ফাইলের নাম হবে" disabled={Boolean(uploadingSessionId)} /></div>
                       <div><label className="mb-1 block text-[11px]">বর্ণনা</label><Textarea value={movieDescription} onChange={(event) => setMovieDescription(event.target.value)} maxLength={5000} rows={2} placeholder="ঐচ্ছিক" disabled={Boolean(uploadingSessionId)} /></div>
-                      <div><label className="mb-1 block text-[11px]">Poster URL</label><Input type="url" value={posterUrl} onChange={(event) => setPosterUrl(event.target.value)} maxLength={2048} placeholder="https://…" disabled={Boolean(uploadingSessionId)} /></div>
+                      <div><label className="mb-1 block text-[11px]">থাম্বনেইল ছবি</label><PosterUpload value={posterUrl} onChange={setPosterUrl} disabled={Boolean(uploadingSessionId)} /></div>
                       <label className="flex items-center justify-between gap-3 text-xs"><span>VIP ভিডিও</span><Switch checked={isPremium} onCheckedChange={setIsPremium} disabled={Boolean(uploadingSessionId)} /></label>
                       <input ref={fileInputRef} type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,video/x-msvideo,.m4v,.mkv,.avi" className="sr-only" aria-label="ভিডিও ফাইল নির্বাচন করুন" onChange={(event) => { const file = event.currentTarget.files?.[0] ?? null; if (file) { const error = getR2UploadValidationError(file); if (error) { toast.error(error); event.currentTarget.value = ""; setSelectedFile(null); return; } setSelectedFile(file); setMovieTitle(file.name.replace(/\.[^.]*$/, "")); } }} disabled={Boolean(uploadingSessionId)} />
                       <div className="flex gap-2"><Button type="button" variant="outline" className="flex-1" onClick={() => fileInputRef.current?.click()} disabled={Boolean(uploadingSessionId)}><FileVideo2 size={15} /> ফাইল বেছে নিন</Button>{selectedFile && <Button type="button" variant="ghost" size="icon" aria-label="ফাইল সরান" onClick={() => { setSelectedFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; }} disabled={Boolean(uploadingSessionId)}><X /></Button>}</div>
@@ -614,7 +615,7 @@ const AdminR2Storage = () => {
           <div className="space-y-3">
             <div className="space-y-1"><label htmlFor="edit-movie-title" className="text-xs">মুভির নাম</label><Input id="edit-movie-title" value={movieDraft.title} onChange={(event) => setMovieDraft({ ...movieDraft, title: event.target.value })} maxLength={255} /></div>
             <div className="space-y-1"><label htmlFor="edit-movie-description" className="text-xs">বর্ণনা</label><Textarea id="edit-movie-description" value={movieDraft.description} onChange={(event) => setMovieDraft({ ...movieDraft, description: event.target.value })} maxLength={5000} rows={3} /></div>
-            <div className="space-y-1"><label htmlFor="edit-movie-poster" className="text-xs">Poster URL</label><Input id="edit-movie-poster" type="url" value={movieDraft.posterUrl} onChange={(event) => setMovieDraft({ ...movieDraft, posterUrl: event.target.value })} maxLength={2048} placeholder="https://…" /></div>
+            <div className="space-y-1"><label htmlFor="edit-movie-poster" className="text-xs">থাম্বনেইল ছবি</label><PosterUpload id="edit-movie-poster" value={movieDraft.posterUrl} onChange={(url) => setMovieDraft((d) => ({ ...d, posterUrl: url }))} disabled={busy} /></div>
             <label className="flex items-center justify-between gap-3 text-xs"><span>VIP ভিডিও</span><Switch checked={movieDraft.isPremium} onCheckedChange={(checked) => setMovieDraft({ ...movieDraft, isPremium: checked })} /></label>
           </div>
           <DialogFooter><Button type="button" variant="outline" onClick={() => setEditingMovie(null)} disabled={busy}>বাতিল</Button><Button type="button" onClick={() => void saveMovieDetails()} disabled={busy || !movieDraft.title.trim()}>{busy && <LoaderCircle className="animate-spin" />} পরিবর্তন সংরক্ষণ</Button></DialogFooter>
@@ -628,7 +629,7 @@ const AdminR2Storage = () => {
             <p className="break-all border-y border-border py-2 text-xs text-muted-foreground">{catalogFile?.key}</p>
             <div className="space-y-1"><label htmlFor="catalog-title" className="text-xs">মুভির নাম</label><Input id="catalog-title" value={catalogTitle} onChange={(event) => setCatalogTitle(event.target.value)} maxLength={255} /></div>
             <div className="space-y-1"><label htmlFor="catalog-description" className="text-xs">বর্ণনা</label><Textarea id="catalog-description" value={catalogDescription} onChange={(event) => setCatalogDescription(event.target.value)} maxLength={5000} rows={3} /></div>
-            <div className="space-y-1"><label htmlFor="catalog-poster" className="text-xs">Poster URL</label><Input id="catalog-poster" type="url" value={catalogPosterUrl} onChange={(event) => setCatalogPosterUrl(event.target.value)} maxLength={2048} placeholder="https://…" /></div>
+            <div className="space-y-1"><label htmlFor="catalog-poster" className="text-xs">থাম্বনেইল ছবি</label><PosterUpload id="catalog-poster" value={catalogPosterUrl} onChange={setCatalogPosterUrl} disabled={busy} /></div>
             <label className="flex items-center justify-between gap-3 text-xs"><span>VIP ভিডিও</span><Switch checked={catalogPremium} onCheckedChange={setCatalogPremium} /></label>
           </div>
           <DialogFooter><Button type="button" variant="outline" onClick={() => setCatalogFile(null)} disabled={busy}>বাতিল</Button><Button type="button" onClick={() => void addExistingFileToCatalog()} disabled={busy || !catalogTitle.trim()}>{busy && <LoaderCircle className="animate-spin" />} মুভি তালিকায় যোগ করুন</Button></DialogFooter>
