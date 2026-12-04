@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import { useAds, Ad } from "@/hooks/useAds";
 import { usePremium } from "@/hooks/usePremium";
+import { filterAdsForSeries } from "@/lib/ad-targeting";
 import { X } from "lucide-react";
 
 interface AdBannerProps {
   position: string;
+  seriesId?: string;
   className?: string;
 }
 
-const AdBanner = ({ position, className = "" }: AdBannerProps) => {
+const AdBanner = ({ position, seriesId, className = "" }: AdBannerProps) => {
   const { activeAds, trackView, trackClick } = useAds(position);
   const { isPremium } = usePremium();
   const [dismissed, setDismissed] = useState<string[]>([]);
   const viewedRef = useRef<Set<string>>(new Set());
 
   // Pick top priority ad not dismissed
-  const visibleAds = activeAds.filter(a => !dismissed.includes(a.id));
+  const visibleAds = filterAdsForSeries(activeAds, seriesId).filter(a => !dismissed.includes(a.id));
   const ad = visibleAds[0];
 
   useEffect(() => {

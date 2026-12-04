@@ -7,6 +7,7 @@ export interface Ad {
   title: string;
   type: "banner" | "video" | "popup";
   position: string;
+  series_id: string | null;
   image_url: string;
   video_url: string | null;
   link_url: string;

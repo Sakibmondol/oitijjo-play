@@ -168,7 +168,7 @@ const SeriesDetail = () => {
           <p className="text-foreground/60 text-xs leading-relaxed mt-4 line-clamp-3">{series.description}</p>
 
           {/* Player Page Top Ad */}
-          <div className="mt-3"><AdBanner position="player_top" /></div>
+          <div className="mt-3"><AdBanner position="player_top" seriesId={series.id} /></div>
 
           {/* Season & Episode Section */}
           <div className="mt-6">
@@ -336,13 +336,13 @@ const SeriesDetail = () => {
             </div>
 
             {/* Player Page Bottom Ad */}
-            <div className="mt-4"><AdBanner position="player_bottom" /></div>
+            <div className="mt-4"><AdBanner position="player_bottom" seriesId={series.id} /></div>
           </div>
         </motion.div>
       </div>
 
       <div className="px-4 mt-6 max-w-4xl mx-auto lg:max-w-sm lg:ml-auto">
-        <AdBanner position="sidebar" />
+        <AdBanner position="sidebar" seriesId={series.id} />
       </div>
 
       <Footer />

@@ -15,3 +15,4 @@
 - B2 automatic selection uses enabled healthy storage, priority and explicit admin limits; missing billing metrics remain unavailable rather than invented, and server-side multipart completion verifies provider parts and final object size before idempotent catalog upsert.
 - Keep TeraBox unavailable for uploads and publication until approved Open Platform credentials, account upload access and playback compatibility are verified; documented token-bearing download URLs must never reach viewers.
 - Bulk episode AI drafts: the browser extracts a few low-res frames per video and sends only those to the admin-checked `episode-ai-draft` function; nothing is saved or uploaded until the admin approves, and approved episodes never overwrite a slot that already has a video.
+- Keep ad targeting in a shared pure helper used by customer placements and tests, so global ads remain global and series-targeted ads only show on their matching series.

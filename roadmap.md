@@ -1,6 +1,6 @@
 # Roadmap
 
-- [ ] Add series-specific banner targeting in admin and ensure customer pages show only matching active banners; verify global placements remain unchanged.
+- [x] Add series-specific ad targeting in admin; customer placements show only matching active series ads, while unassigned ads remain global. Verified the admin selector, placement validation, and targeting rules.
 
 - [x] Read the official TeraBox documentation and add an isolated admin readiness page; OAuth, three-stage uploads and HLS are documented, but download URLs require account tokens and must not be exposed.
 - [ ] Verify approved TeraBox Open Platform app credentials, account upload access and file limits; waiting for the owner's confirmation and approved credentials.

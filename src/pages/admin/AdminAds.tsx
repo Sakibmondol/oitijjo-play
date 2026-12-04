@@ -6,6 +6,8 @@ import { useAds, Ad } from "@/hooks/useAds";
 import { toast } from "sonner";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { fromDatetimeLocalValue, toDatetimeLocalValue } from "@/lib/datetime-local";
+import { canTargetSeriesAtPosition } from "@/lib/ad-targeting";
+import { useSeries } from "@/context/SeriesContext";
 import AdPositionPreview from "@/components/admin/AdPositionPreview";
 
 const adTypes = [
@@ -33,6 +35,7 @@ const emptyAd: Partial<Ad> = {
   title: "",
   type: "banner",
   position: "homepage_top",
+  series_id: null,
   image_url: "",
   video_url: "",
   link_url: "",
@@ -44,12 +47,17 @@ const emptyAd: Partial<Ad> = {
 
 const AdminAds = () => {
   const { ads, isLoading, addAd, updateAd, deleteAd } = useAds();
+  const { allSeries } = useSeries();
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState<Partial<Ad>>(emptyAd);
 
   const handleSubmit = async () => {
     if (!form.title) { toast.error("টাইটেল দিন"); return; }
+    if (form.series_id && !canTargetSeriesAtPosition(form.position || "")) {
+      toast.error("সিরিজ নির্দিষ্ট বিজ্ঞাপনের জন্য প্লেয়ার পেজ টপ, বটম বা সাইডবার বেছে নিন");
+      return;
+    }
     try {
       if (editId) {
         await updateAd(editId, form);
@@ -192,6 +200,8 @@ const AdminAds = () => {
                   <span>•</span>
                   <span>{adPositions.find(p => p.value === ad.position)?.label || ad.position}</span>
                   <span>•</span>
+                  <span>{ad.series_id ? `সিরিজ: ${allSeries.find((series) => series.id === ad.series_id)?.title || "অজানা সিরিজ"}` : "সাধারণ বিজ্ঞাপন"}</span>
+                  <span>•</span>
                   <span className="flex items-center gap-0.5"><Eye size={8} />{ad.views}</span>
                   <span className="flex items-center gap-0.5"><MousePointer size={8} />{ad.clicks}</span>
                   <span>{ad.views > 0 ? ((ad.clicks / ad.views) * 100).toFixed(1) : 0}% CTR</span>
@@ -246,6 +256,15 @@ const AdminAds = () => {
                 <select value={form.position || "homepage_top"} onChange={e => setForm({ ...form, position: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-secondary border border-border text-xs">
                   {adPositions.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
                 </select>
+              </div>
+
+              <div>
+                <label className="text-[10px] text-muted-foreground mb-1 block">কোন সিরিজে দেখাবেন</label>
+                <select value={form.series_id || ""} onChange={e => setForm({ ...form, series_id: e.target.value || null })} className="w-full px-3 py-2 rounded-lg bg-secondary border border-border text-xs">
+                  <option value="">সাধারণ বিজ্ঞাপন — সব সিরিজে</option>
+                  {allSeries.map(series => <option key={series.id} value={series.id}>{series.title}</option>)}
+                </select>
+                <p className="mt-1 text-[10px] text-muted-foreground">নির্দিষ্ট সিরিজের বিজ্ঞাপনের জন্য প্লেয়ার পেজ টপ, বটম বা সাইডবার পজিশন বেছে নিন।</p>
               </div>
 
               {/* Position Preview */}
