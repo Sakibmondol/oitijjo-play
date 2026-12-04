@@ -1,0 +1,1 @@
+ALTER TABLE public.series ADD COLUMN is_home_banner boolean NOT NULL DEFAULT false;

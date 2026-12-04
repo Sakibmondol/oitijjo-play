@@ -642,6 +642,7 @@ export type Database = {
           description: string
           genre: string[]
           id: string
+          is_home_banner: boolean
           is_trending: boolean
           rating: number
           release_date: string
@@ -657,6 +658,7 @@ export type Database = {
           description?: string
           genre?: string[]
           id?: string
+          is_home_banner?: boolean
           is_trending?: boolean
           rating?: number
           release_date?: string
@@ -671,6 +673,7 @@ export type Database = {
           description?: string
           genre?: string[]
           id?: string
+          is_home_banner?: boolean
           is_trending?: boolean
           rating?: number
           release_date?: string

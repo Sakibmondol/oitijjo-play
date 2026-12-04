@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Add an explicit default-off home-banner field for series, admin add/edit switch, and customer hero filtering; selected banners open their matching series. Verified the selection rule, 46 tests, mobile admin forms, and banner click path without saving test records.
+
 - [x] Audit the shared class-name helper and its 45 UI callers for number-versus-text mistakes; `src/lib/utils.ts` has six lines, the reported line 8 is absent, the app build is OK, ESLint has 0 errors, and all 45 tests pass.
 
 - [x] Add series-specific ad targeting in admin; customer placements show only matching active series ads, while unassigned ads remain global. Verified the admin selector, placement validation, and targeting rules.

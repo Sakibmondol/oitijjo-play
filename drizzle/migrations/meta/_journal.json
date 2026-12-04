@@ -169,6 +169,13 @@
       "when": 1796303487791,
       "tag": "0023_add_series_target_to_ads",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796379496149,
+      "tag": "0024_add_series_home_banner_flag",
+      "breakpoints": true
     }
   ]
 }

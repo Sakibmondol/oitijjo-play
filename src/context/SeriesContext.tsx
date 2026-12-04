@@ -68,6 +68,7 @@ async function fetchAllSeries(): Promise<Series[]> {
       status: s.status as "Running" | "Completed",
       views: s.views,
       isTrending: s.is_trending,
+      isHomeBanner: s.is_home_banner ?? false,
       seasons,
     };
   });
@@ -119,6 +120,7 @@ export const SeriesProvider = ({ children }: { children: ReactNode }) => {
         status: series.status,
         views: series.views || 0,
         is_trending: series.isTrending || false,
+        is_home_banner: series.isHomeBanner ?? false,
       })
       .select()
       .single();
@@ -174,6 +176,7 @@ export const SeriesProvider = ({ children }: { children: ReactNode }) => {
     if (updated.rating !== undefined) seriesUpdate.rating = updated.rating;
     if (updated.releaseDate !== undefined) seriesUpdate.release_date = updated.releaseDate;
     if (updated.status !== undefined) seriesUpdate.status = updated.status;
+    if (updated.isHomeBanner !== undefined) seriesUpdate.is_home_banner = updated.isHomeBanner;
 
     if (Object.keys(seriesUpdate).length > 0) {
       const { error } = await adminAuth.from("series").update(seriesUpdate).eq("id", id);

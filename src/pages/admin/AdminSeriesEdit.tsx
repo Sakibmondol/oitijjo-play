@@ -14,6 +14,8 @@ import { B2MoviePicker } from "@/components/admin/B2MoviePicker";
 import { BulkEpisodeUpload } from "@/components/admin/BulkEpisodeUpload";
 import { mergeApprovedEpisodes } from "@/lib/bulk-episode-draft";
 import { StorageUploadDialog } from "@/components/admin/StorageUploadDialog";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 
 interface EpisodeForm { title: string; duration: string; isPremium: boolean; videoUrl: string; r2MovieId: string; b2MovieId: string; thumbnail?: string; }
 interface SeasonForm { title: string; episodes: EpisodeForm[]; isOpen: boolean; }
@@ -32,6 +34,7 @@ const AdminSeriesEdit = () => {
   const [genre, setGenre] = useState("");
   const [releaseDate, setReleaseDate] = useState("");
   const [status, setStatus] = useState<"Running" | "Completed">("Running");
+  const [isHomeBanner, setIsHomeBanner] = useState(false);
   const [rating, setRating] = useState("");
   const [description, setDescription] = useState("");
   const [thumbnailUrl, setThumbnailUrl] = useState("");
@@ -42,6 +45,7 @@ const AdminSeriesEdit = () => {
     if (!series) return;
     setTitle(series.title); setGenre(series.genre.join(", ")); setReleaseDate(series.releaseDate);
     setStatus(series.status); setRating(String(series.rating)); setDescription(series.description);
+    setIsHomeBanner(series.isHomeBanner ?? false);
     setThumbnailPreview(series.thumbnail); setThumbnailUrl(series.thumbnail || "");
     setSeasons(series.seasons.map((s) => ({ title: s.title, isOpen: false, episodes: s.episodes.map((ep) => ({ title: ep.title, duration: ep.duration, isPremium: ep.isPremium, videoUrl: ep.videoUrl || "", r2MovieId: ep.r2MovieId || "", b2MovieId: ep.b2MovieId || "", thumbnail: ep.thumbnail && ep.thumbnail !== series.thumbnail ? ep.thumbnail : undefined })) })));
   }, [series]);
@@ -68,7 +72,7 @@ const AdminSeriesEdit = () => {
           thumbnail: ep.thumbnail || thumbnailPreview || series.thumbnail, isPremium: ep.isPremium, videoUrl: ep.videoUrl || undefined, r2MovieId: ep.r2MovieId || undefined, b2MovieId: ep.b2MovieId || undefined,
         })),
       }));
-      await updateSeries(series.id, { title, description, thumbnail: thumbnailUrl || series.thumbnail, genre: genre.split(",").map((g) => g.trim()).filter(Boolean), rating: parseFloat(rating) || 0, releaseDate, status, seasons: builtSeasons });
+      await updateSeries(series.id, { title, description, thumbnail: thumbnailUrl || series.thumbnail, genre: genre.split(",").map((g) => g.trim()).filter(Boolean), rating: parseFloat(rating) || 0, releaseDate, status, isHomeBanner, seasons: builtSeasons });
       toast({ title: "আপডেট হয়েছে! ✅", description: `"${title}" সফলভাবে আপডেট হয়েছে।` });
       navigate("/admin/series");
     } catch {
@@ -119,6 +123,10 @@ const AdminSeriesEdit = () => {
               <label className="block text-[10px] text-muted-foreground mb-1">অথবা ছবির লিংক</label>
               <input type="url" placeholder="https://example.com/image.jpg" value={thumbnailUrl} onChange={(e) => { setThumbnailUrl(e.target.value); setThumbnailPreview(e.target.value); }} className={inp} />
               {thumbnailUrl && <img src={thumbnailUrl} alt="Preview" className="mt-2 w-20 h-12 object-cover rounded" onError={(e) => (e.currentTarget.style.display = 'none')} onLoad={(e) => (e.currentTarget.style.display = 'block')} />}
+            </div>
+            <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+              <Label htmlFor="series-home-banner-edit" className="text-xs">হোম ব্যানারে রাখুন</Label>
+              <Switch id="series-home-banner-edit" checked={isHomeBanner} onCheckedChange={setIsHomeBanner} />
             </div>
           </div>
 

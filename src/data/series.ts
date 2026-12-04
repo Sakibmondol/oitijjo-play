@@ -36,6 +36,7 @@ export interface Series {
   seasons: Season[];
   views: number;
   isTrending: boolean;
+  isHomeBanner?: boolean;
   /** @deprecated Use seasons instead */
   episodes?: Episode[];
 }

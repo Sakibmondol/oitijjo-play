@@ -3,11 +3,11 @@ import { Play, Star, ChevronLeft, ChevronRight, Eye } from "lucide-react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSeries } from "@/context/SeriesContext";
+import { filterHomeBannerSeries } from "@/lib/home-banner-selection";
 
 const HeroBanner = () => {
   const { allSeries } = useSeries();
-  const featured = allSeries.filter((s) => s.isTrending).slice(0, 5);
-  const displaySeries = featured.length > 0 ? featured : allSeries.slice(0, 5);
+  const displaySeries = filterHomeBannerSeries(allSeries).slice(0, 5);
   const [current, setCurrent] = useState(0);
 
   useEffect(() => {
@@ -16,7 +16,8 @@ const HeroBanner = () => {
     return () => clearInterval(timer);
   }, [displaySeries.length]);
 
-  const series = displaySeries[current];
+  const currentIndex = displaySeries.length > 0 ? current % displaySeries.length : 0;
+  const series = displaySeries[currentIndex];
   if (!series) return null;
 
   const prev = () => setCurrent((c) => (c - 1 + displaySeries.length) % displaySeries.length);
@@ -43,8 +44,12 @@ const HeroBanner = () => {
       <div className="absolute inset-0 bg-gradient-to-r from-background/90 via-background/40 to-transparent" />
       <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-background to-transparent" />
 
+      <Link to={`/series/${series.id}`} aria-label={`${series.title} সিরিজ খুলুন`} className="absolute inset-0 z-10 block">
+        <span className="sr-only">{series.title}</span>
+      </Link>
+
       {/* Content */}
-      <div className="relative h-full flex items-end px-4 pb-8">
+      <div className="pointer-events-none relative z-20 h-full flex items-end px-4 pb-8">
         <AnimatePresence mode="wait">
           <motion.div
             key={series.id}
@@ -52,12 +57,12 @@ const HeroBanner = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
             transition={{ duration: 0.5 }}
-            className="max-w-sm"
+            className="pointer-events-none max-w-sm"
           >
             {/* Tags */}
             <div className="flex items-center gap-2 mb-2 flex-wrap">
               <span className="px-2 py-0.5 rounded-md bg-primary/20 text-primary text-[10px] font-bold tracking-wider">
-                🔥 TRENDING
+                ✨ নির্বাচিত
               </span>
               <span className="flex items-center gap-0.5 text-[10px] text-yellow-400">
                 <Star size={10} className="fill-yellow-400" /> {series.rating}
@@ -86,7 +91,7 @@ const HeroBanner = () => {
             </p>
 
             {/* CTA */}
-            <div className="flex items-center gap-2">
+            <div className="pointer-events-auto flex items-center gap-2">
               <Link
                 to={`/series/${series.id}`}
                 className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-primary text-primary-foreground font-semibold text-xs hover:brightness-110 transition-all shadow-[var(--shadow-glow)]"
@@ -105,11 +110,11 @@ const HeroBanner = () => {
 
         {/* Navigation Arrows */}
         {displaySeries.length > 1 && (
-          <div className="absolute right-4 bottom-8 flex items-center gap-2">
-            <button onClick={prev} className="w-8 h-8 rounded-full bg-secondary/60 backdrop-blur-sm flex items-center justify-center text-foreground/70 hover:text-foreground hover:bg-secondary transition-all">
+          <div className="pointer-events-none absolute right-4 bottom-8 flex items-center gap-2">
+            <button onClick={prev} className="pointer-events-auto w-8 h-8 rounded-full bg-secondary/60 backdrop-blur-sm flex items-center justify-center text-foreground/70 hover:text-foreground hover:bg-secondary transition-all">
               <ChevronLeft size={16} />
             </button>
-            <button onClick={next} className="w-8 h-8 rounded-full bg-secondary/60 backdrop-blur-sm flex items-center justify-center text-foreground/70 hover:text-foreground hover:bg-secondary transition-all">
+            <button onClick={next} className="pointer-events-auto w-8 h-8 rounded-full bg-secondary/60 backdrop-blur-sm flex items-center justify-center text-foreground/70 hover:text-foreground hover:bg-secondary transition-all">
               <ChevronRight size={16} />
             </button>
           </div>
@@ -118,13 +123,13 @@ const HeroBanner = () => {
 
       {/* Dots Indicator */}
       {displaySeries.length > 1 && (
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5">
+        <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5">
           {displaySeries.map((_, i) => (
             <button
               key={i}
               onClick={() => setCurrent(i)}
-              className={`transition-all duration-300 rounded-full ${
-                i === current ? "w-5 h-1.5 bg-primary" : "w-1.5 h-1.5 bg-foreground/30"
+              className={`pointer-events-auto transition-all duration-300 rounded-full ${
+                i === currentIndex ? "w-5 h-1.5 bg-primary" : "w-1.5 h-1.5 bg-foreground/30"
               }`}
             />
           ))}
