@@ -104,7 +104,7 @@ const AdminPackages = () => {
           plan_type: form.plan_type,
           features: form.features,
           is_active: form.is_active,
-        } as any)
+        })
         .eq("id", editingId);
       if (error) { toast.error("আপডেট ব্যর্থ"); return; }
       toast.success("প্ল্যান আপডেট হয়েছে!");
@@ -119,7 +119,7 @@ const AdminPackages = () => {
           plan_type: form.plan_type,
           features: form.features,
           is_active: form.is_active,
-        } as any);
+        });
       if (error) { toast.error("যোগ করা ব্যর্থ"); return; }
       toast.success("নতুন প্ল্যান যোগ হয়েছে!");
     }
@@ -140,7 +140,7 @@ const AdminPackages = () => {
   const handleToggleActive = async (plan: Plan) => {
     await supabase
       .from("subscription_plans")
-      .update({ is_active: !plan.is_active } as any)
+      .update({ is_active: !plan.is_active })
       .eq("id", plan.id);
     toast.success(plan.is_active ? "প্ল্যান নিষ্ক্রিয়" : "প্ল্যান সক্রিয়");
     fetchPlans();

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import { useWatchAds } from "@/hooks/useWatchAds";
+import { useWatchAds, type WatchAd } from "@/hooks/useWatchAds";
 import { ExternalLink, Play, Timer } from "lucide-react";
 import { motion } from "framer-motion";
 
@@ -10,14 +10,14 @@ const WatchAdInterstitial = () => {
   const videoUrl = searchParams.get("video") || "";
   const { activeWatchAds, isLoading, trackView, trackClick } = useWatchAds();
 
-  const [ad, setAd] = useState<any>(null);
+  const [ad, setAd] = useState<WatchAd | null>(null);
   const [countdown, setCountdown] = useState(0);
   const [adClicked, setAdClicked] = useState(false);
 
   // Pick a random active watch ad on mount
   useEffect(() => {
     if (!isLoading && activeWatchAds.length > 0) {
-      const picked = activeWatchAds[Math.floor(Math.random() * activeWatchAds.length)];
+      const picked = activeWatchAds[Math.floor(Math.random() * activeWatchAds.length)] ?? null;
       setAd(picked);
       setCountdown(picked.ad_duration || 5);
       trackView(picked.id);

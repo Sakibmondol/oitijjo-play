@@ -38,8 +38,8 @@ const Auth = () => {
         if (error) throw error;
         toast.success("অ্যাকাউন্ট তৈরি হয়েছে! ইমেইল ভেরিফাই করুন।");
       }
-    } catch (err: any) {
-      toast.error(err.message || "কিছু সমস্যা হয়েছে");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "কিছু সমস্যা হয়েছে");
     } finally {
       setLoading(false);
     }

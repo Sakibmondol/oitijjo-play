@@ -69,8 +69,8 @@ const AdminAds = () => {
       setShowForm(false);
       setEditId(null);
       setForm(emptyAd);
-    } catch (e: any) {
-      toast.error(e.message);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "বিজ্ঞাপন সংরক্ষণে সমস্যা হয়েছে");
     }
   };
 
@@ -85,7 +85,7 @@ const AdminAds = () => {
     try {
       await deleteAd(id);
       toast.success("ডিলিট হয়েছে");
-    } catch (e: any) { toast.error(e.message); }
+    } catch (e) { toast.error(e instanceof Error ? e.message : "বিজ্ঞাপন মুছতে সমস্যা হয়েছে"); }
   };
 
   const handleToggle = async (ad: Ad) => {
@@ -242,7 +242,7 @@ const AdminAds = () => {
                 <label className="text-[10px] text-muted-foreground mb-1 block">ধরন</label>
                 <div className="flex gap-2">
                   {adTypes.map(t => (
-                    <button key={t.value} onClick={() => setForm({ ...form, type: t.value as any })}
+                    <button key={t.value} onClick={() => setForm({ ...form, type: t.value as Ad["type"] })}
                       className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium border transition-all ${form.type === t.value ? "border-primary bg-primary/10 text-primary" : "border-border bg-secondary text-muted-foreground"}`}>
                       <t.icon size={13} /> {t.label}
                     </button>

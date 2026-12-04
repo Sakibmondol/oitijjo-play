@@ -125,7 +125,7 @@ const Premium = () => {
         bkash_trx_id: bkashTrxId.trim(),
         bkash_number: bkashNumber.trim(),
         status: "pending",
-      } as any);
+      });
       if (error) throw error;
       toast.success("পেমেন্ট সাবমিট হয়েছে! অ্যাডমিন ভেরিফাই করলে প্রিমিয়াম অ্যাক্টিভ হবে।");
       setShowPaymentForm(false);
@@ -133,8 +133,8 @@ const Premium = () => {
       setBkashNumber("");
       setSelectedPlan(null);
       fetchMyData();
-    } catch (err: any) {
-      toast.error(err.message || "পেমেন্ট সাবমিটে সমস্যা হয়েছে");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "পেমেন্ট সাবমিটে সমস্যা হয়েছে");
     } finally {
       setSubmitting(false);
     }

@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { adminAuth } from "@/lib/admin-auth";
+import type { Database } from "@/integrations/supabase/types";
 
 export interface Ad {
   id: string;
@@ -23,13 +24,15 @@ export interface Ad {
   updated_at: string;
 }
 
+type AdInsert = Database["public"]["Tables"]["ads"]["Insert"];
+
 export function useAds(position?: string) {
   const queryClient = useQueryClient();
 
   const { data: ads = [], isLoading } = useQuery({
     queryKey: ["ads", position],
     queryFn: async () => {
-      let query = supabase.from("ads" as any).select("*").order("priority", { ascending: false });
+      let query = supabase.from("ads").select("*").order("priority", { ascending: false });
       if (position) {
         query = query.eq("is_active", true).eq("position", position);
       }
@@ -40,29 +43,39 @@ export function useAds(position?: string) {
   });
 
   const addAd = async (ad: Partial<Ad>) => {
-    const { error } = await adminAuth.from("ads" as any).insert(ad as any);
+    if (!ad.title) throw new Error("বিজ্ঞাপনের শিরোনাম প্রয়োজন।");
+    const payload: AdInsert = { ...ad, title: ad.title };
+    const { error } = await adminAuth.from("ads").insert(payload);
     if (error) throw error;
     queryClient.invalidateQueries({ queryKey: ["ads"] });
   };
 
   const updateAd = async (id: string, updates: Partial<Ad>) => {
-    const { error } = await adminAuth.from("ads" as any).update(updates as any).eq("id", id);
+    const { error } = await adminAuth.from("ads").update(updates).eq("id", id);
     if (error) throw error;
     queryClient.invalidateQueries({ queryKey: ["ads"] });
   };
 
   const deleteAd = async (id: string) => {
-    const { error } = await adminAuth.from("ads" as any).delete().eq("id", id);
+    const { error } = await adminAuth.from("ads").delete().eq("id", id);
     if (error) throw error;
     queryClient.invalidateQueries({ queryKey: ["ads"] });
   };
 
   const trackView = async (id: string) => {
-    try { await supabase.rpc("increment_ad_view" as any, { _id: id } as any); } catch {}
+    try {
+      await supabase.rpc("increment_ad_view", { _id: id });
+    } catch {
+      // Ad impression tracking is best-effort and must not interrupt playback.
+    }
   };
 
   const trackClick = async (id: string) => {
-    try { await supabase.rpc("increment_ad_click" as any, { _id: id } as any); } catch {}
+    try {
+      await supabase.rpc("increment_ad_click", { _id: id });
+    } catch {
+      // Ad click tracking is best-effort and must not interrupt navigation.
+    }
   };
 
   // Filter by schedule

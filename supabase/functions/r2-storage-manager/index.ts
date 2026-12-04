@@ -547,7 +547,7 @@ Deno.serve(async (request) => {
       const cloudflareSlot = body.cloudflareSlot === undefined ? 0 : safeInteger(body.cloudflareSlot, "Cloudflare connection slot");
       const suppliedApiToken = typeof body.cloudflareApiToken === "string" ? body.cloudflareApiToken.trim() : "";
       const clearApiToken = body.clearCloudflareApiToken === true;
-      if (suppliedApiToken && !/^[A-Za-z0-9_\-]{20,200}$/.test(suppliedApiToken)) throw new HttpError("Cloudflare API token-এর format ঠিক নেই।");
+      if (suppliedApiToken && !/^[A-Za-z0-9_-]{20,200}$/.test(suppliedApiToken)) throw new HttpError("Cloudflare API token-এর format ঠিক নেই।");
       if (suppliedApiToken) {
         const probe = await fetch(`${CLOUDFLARE_DIRECT_API_BASE}/accounts/${encodeURIComponent(accountId)}/r2/buckets/${encodeURIComponent(bucketName)}`, { headers: { Authorization: `Bearer ${suppliedApiToken}` } });
         if (!probe.ok) {

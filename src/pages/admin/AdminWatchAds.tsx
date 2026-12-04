@@ -52,8 +52,8 @@ const AdminWatchAds = () => {
         toast.success("Watch Ad যোগ হয়েছে!");
       }
       resetForm();
-    } catch (e: any) {
-      toast.error(e.message || "ত্রুটি হয়েছে");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "ত্রুটি হয়েছে");
     }
   };
 
@@ -62,8 +62,8 @@ const AdminWatchAds = () => {
     try {
       await deleteWatchAd(id);
       toast.success("মুছে ফেলা হয়েছে!");
-    } catch (e: any) {
-      toast.error(e.message);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "বিজ্ঞাপন মুছতে সমস্যা হয়েছে");
     }
   };
 

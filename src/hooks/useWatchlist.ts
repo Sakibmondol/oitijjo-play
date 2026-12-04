@@ -13,7 +13,7 @@ export function useWatchlist() {
       .from("watchlist")
       .select("series_id")
       .eq("user_id", user.id);
-    setWatchlist((data as any[] || []).map((d: any) => d.series_id));
+    setWatchlist(data?.map((row) => row.series_id) ?? []);
     setLoading(false);
   }, [user]);
 
@@ -27,7 +27,7 @@ export function useWatchlist() {
       await supabase.from("watchlist").delete().eq("user_id", user.id).eq("series_id", seriesId);
       setWatchlist((prev) => prev.filter((id) => id !== seriesId));
     } else {
-      await supabase.from("watchlist").insert({ user_id: user.id, series_id: seriesId } as any);
+      await supabase.from("watchlist").insert({ user_id: user.id, series_id: seriesId });
       setWatchlist((prev) => [...prev, seriesId]);
     }
     return true;

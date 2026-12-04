@@ -53,11 +53,11 @@ const AdminPaymentSettings = () => {
         account_number: item.account_number,
         account_name: item.account_name,
         is_active: item.is_active,
-      } as any).eq("id", item.id);
+      }).eq("id", item.id);
       toast.success("সেভ হয়েছে!");
       fetchSettings();
-    } catch (err: any) {
-      toast.error(err.message || "সমস্যা হয়েছে");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "সমস্যা হয়েছে");
     } finally {
       setSaving(null);
     }
@@ -69,7 +69,7 @@ const AdminPaymentSettings = () => {
       account_number: "01XXXXXXXXX",
       account_name: "",
       is_active: false,
-    } as any);
+    });
     fetchSettings();
   };
 
@@ -79,7 +79,7 @@ const AdminPaymentSettings = () => {
     fetchSettings();
   };
 
-  const updateField = (id: string, field: keyof PaymentSetting, value: any) => {
+  const updateField = <K extends keyof PaymentSetting>(id: string, field: K, value: PaymentSetting[K]) => {
     setSettings((prev) => prev.map((s) => s.id === id ? { ...s, [field]: value } : s));
   };
 

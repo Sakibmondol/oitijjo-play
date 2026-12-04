@@ -129,8 +129,8 @@ const AdminUsers = () => {
       toast({ title: "সফল!", description: "ইউজারের নাম পরিবর্তন হয়েছে।" });
       closeEdit();
       fetchUsers();
-    } catch (err: any) {
-      toast({ title: "ব্যর্থ", description: err.message || "নাম পরিবর্তন করা যায়নি।", variant: "destructive" });
+    } catch (err) {
+      toast({ title: "ব্যর্থ", description: err instanceof Error ? err.message : "নাম পরিবর্তন করা যায়নি।", variant: "destructive" });
     }
     setSaving(false);
   };
@@ -151,8 +151,8 @@ const AdminUsers = () => {
       if (data?.error) throw new Error(data.error);
       toast({ title: "সফল!", description: "পাসওয়ার্ড পরিবর্তন হয়েছে।" });
       closeEdit();
-    } catch (err: any) {
-      toast({ title: "ব্যর্থ", description: err.message || "পাসওয়ার্ড পরিবর্তন করা যায়নি।", variant: "destructive" });
+    } catch (err) {
+      toast({ title: "ব্যর্থ", description: err instanceof Error ? err.message : "পাসওয়ার্ড পরিবর্তন করা যায়নি।", variant: "destructive" });
     }
     setSaving(false);
   };

@@ -56,8 +56,8 @@ const AdminSettings = () => {
       if (data?.error) throw new Error(data.error);
       toast({ title: "সফল!", description: "ইমেইল পরিবর্তন হয়েছে। পরবর্তী লগইনে নতুন ইমেইল ব্যবহার করুন।" });
       setNewEmail("");
-    } catch (err: any) {
-      toast({ title: "ব্যর্থ", description: err.message || "ইমেইল পরিবর্তন করা যায়নি।", variant: "destructive" });
+    } catch (err) {
+      toast({ title: "ব্যর্থ", description: err instanceof Error ? err.message : "ইমেইল পরিবর্তন করা যায়নি।", variant: "destructive" });
     }
     setSavingEmail(false);
   };
@@ -78,8 +78,8 @@ const AdminSettings = () => {
       if (data?.error) throw new Error(data.error);
       toast({ title: "সফল!", description: "পাসওয়ার্ড পরিবর্তন হয়েছে।" });
       setNewPassword("");
-    } catch (err: any) {
-      toast({ title: "ব্যর্থ", description: err.message || "পাসওয়ার্ড পরিবর্তন করা যায়নি।", variant: "destructive" });
+    } catch (err) {
+      toast({ title: "ব্যর্থ", description: err instanceof Error ? err.message : "পাসওয়ার্ড পরিবর্তন করা যায়নি।", variant: "destructive" });
     }
     setSavingPassword(false);
   };

@@ -70,7 +70,7 @@ const AdminPayments = () => {
     setProcessingId(payment.id);
     try {
       // Update payment status
-      await supabase.from("payments").update({ status: "approved" } as any).eq("id", payment.id);
+      await supabase.from("payments").update({ status: "approved" }).eq("id", payment.id);
 
       // Create subscription
       const plan = plans[payment.plan_id];
@@ -84,12 +84,12 @@ const AdminPayments = () => {
         starts_at: new Date().toISOString(),
         expires_at: expiresAt.toISOString(),
         is_active: true,
-      } as any);
+      });
 
       toast.success("পেমেন্ট অ্যাপ্রুভ হয়েছে ও সাবস্ক্রিপশন অ্যাক্টিভ হয়েছে!");
       fetchData();
-    } catch (err: any) {
-      toast.error(err.message || "সমস্যা হয়েছে");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "সমস্যা হয়েছে");
     } finally {
       setProcessingId(null);
     }
@@ -98,11 +98,11 @@ const AdminPayments = () => {
   const handleReject = async (id: string) => {
     setProcessingId(id);
     try {
-      await supabase.from("payments").update({ status: "rejected" } as any).eq("id", id);
+      await supabase.from("payments").update({ status: "rejected" }).eq("id", id);
       toast.success("পেমেন্ট রিজেক্ট হয়েছে");
       fetchData();
-    } catch (err: any) {
-      toast.error(err.message || "সমস্যা হয়েছে");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "সমস্যা হয়েছে");
     } finally {
       setProcessingId(null);
     }

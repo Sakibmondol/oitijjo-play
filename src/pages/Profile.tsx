@@ -45,8 +45,8 @@ const Profile = () => {
       if (error) throw error;
       await refreshProfile();
       toast.success("প্রোফাইল আপডেট হয়েছে!");
-    } catch (err: any) {
-      toast.error(err.message || "আপডেট করতে সমস্যা হয়েছে");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "আপডেট করতে সমস্যা হয়েছে");
     } finally {
       setSaving(false);
     }

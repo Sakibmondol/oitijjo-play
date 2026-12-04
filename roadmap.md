@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Audit the shared class-name helper and its 45 UI callers for number-versus-text mistakes; `src/lib/utils.ts` has six lines, the reported line 8 is absent, the app build is OK, ESLint has 0 errors, and all 45 tests pass.
+
 - [x] Add series-specific ad targeting in admin; customer placements show only matching active series ads, while unassigned ads remain global. Verified the admin selector, placement validation, and targeting rules.
 
 - [x] Read the official TeraBox documentation and add an isolated admin readiness page; OAuth, three-stage uploads and HLS are documented, but download URLs require account tokens and must not be exposed.
@@ -40,9 +42,9 @@
 - [x] Confirm CORS setup failure: S3-key CORS read returned 403. Switch the confirmation flow to Cloudflare's CORS API with an existing-rule-preserving update and explicit permission errors; keep actual bucket changes gated by the admin confirmation.
 - [x] Check the newly reported `utils.ts` TypeScript error and attached prompt note; current file has six lines and TypeScript check passes.
 - [x] Add per-storage Cloudflare connector selection so each storage uses its own linked account for CORS, upload checks, and metrics; keep raw tokens out of app records.
-- [ ] Link and verify the second Cloudflare account for storage 2; the secure connection card was declined, so its token is not linked.
+- [x] Verify both project-linked Cloudflare accounts against their R2 bucket inventory; `movieapp2` and `movie-storage-01` are in their expected separate accounts.
 - [x] Treat a bucket with no CORS policy yet (Cloudflare 404 / 10059) as empty so the first upload permission can be added.
-- [ ] Confirm upload permission is added on `movieapp2` from the admin page; needs the admin to press the button.
+- [ ] Add the preview origin to `movieapp2`'s existing upload CORS rule while preserving current origins and permissions; waiting for explicit approval.
 
 - [x] Check the repeated `utils.ts` TypeScript report and attached prompt note; current file has six lines and TypeScript check passes.
 
