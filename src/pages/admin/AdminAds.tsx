@@ -53,7 +53,8 @@ const AdminAds = () => {
   const [form, setForm] = useState<Partial<Ad>>(emptyAd);
 
   const handleSubmit = async () => {
-    if (!form.title) { toast.error("টাইটেল দিন"); return; }
+    const adTitle = form.title;
+    if (!adTitle) { toast.error("টাইটেল দিন"); return; }
     if (form.series_id && !canTargetSeriesAtPosition(form.position || "")) {
       toast.error("সিরিজ নির্দিষ্ট বিজ্ঞাপনের জন্য প্লেয়ার পেজ টপ, বটম বা সাইডবার বেছে নিন");
       return;
@@ -63,7 +64,7 @@ const AdminAds = () => {
         await updateAd(editId, form);
         toast.success("অ্যাড আপডেট হয়েছে");
       } else {
-        await addAd(form);
+        await addAd({ ...form, title: adTitle });
         toast.success("অ্যাড যোগ হয়েছে");
       }
       setShowForm(false);

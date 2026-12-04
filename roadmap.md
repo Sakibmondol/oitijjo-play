@@ -43,8 +43,9 @@
 - [x] Check the newly reported `utils.ts` TypeScript error and attached prompt note; current file has six lines and TypeScript check passes.
 - [x] Add per-storage Cloudflare connector selection so each storage uses its own linked account for CORS, upload checks, and metrics; keep raw tokens out of app records.
 - [x] Verify both project-linked Cloudflare accounts against their R2 bucket inventory; `movieapp2` and `movie-storage-01` are in their expected separate accounts.
+- [ ] Verify each saved R2 storage record selects its matching Cloudflare account slot; requires a signed-in admin storage view.
 - [x] Treat a bucket with no CORS policy yet (Cloudflare 404 / 10059) as empty so the first upload permission can be added.
-- [ ] Add the preview origin to `movieapp2`'s existing upload CORS rule while preserving current origins and permissions; waiting for explicit approval.
+- [x] Add and verify the preview origin on `movieapp2`'s existing upload CORS rule while preserving the published origin, PUT/GET/HEAD, wildcard headers, ETag exposure, and 3600-second max age.
 
 - [x] Check the repeated `utils.ts` TypeScript report and attached prompt note; current file has six lines and TypeScript check passes.
 

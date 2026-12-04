@@ -25,6 +25,7 @@ export interface Ad {
 }
 
 type AdInsert = Database["public"]["Tables"]["ads"]["Insert"];
+type AdInput = Omit<Partial<Ad>, "title"> & Pick<Ad, "title">;
 
 export function useAds(position?: string) {
   const queryClient = useQueryClient();
@@ -42,9 +43,8 @@ export function useAds(position?: string) {
     },
   });
 
-  const addAd = async (ad: Partial<Ad>) => {
-    if (!ad.title) throw new Error("বিজ্ঞাপনের শিরোনাম প্রয়োজন।");
-    const payload: AdInsert = { ...ad, title: ad.title };
+  const addAd = async (ad: AdInput) => {
+    const payload: AdInsert = ad;
     const { error } = await adminAuth.from("ads").insert(payload);
     if (error) throw error;
     queryClient.invalidateQueries({ queryKey: ["ads"] });
