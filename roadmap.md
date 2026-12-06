@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Build customer domain connections that actually serve the app over HTTPS; blocked on moving the live app to a hosting provider that supports multiple customer domains and granting access to that provider. Lovable hosting supports a project domain, not per-customer domain routing.
+
 - [x] Add an explicit default-off home-banner field for series, admin add/edit switch, and customer hero filtering; selected banners open their matching series. Verified the selection rule, 46 tests, mobile admin forms, and banner click path without saving test records.
 
 - [x] Audit the shared class-name helper and its 45 UI callers for number-versus-text mistakes; `src/lib/utils.ts` has six lines, the reported line 8 is absent, the app build is OK, ESLint has 0 errors, and all 45 tests pass.
