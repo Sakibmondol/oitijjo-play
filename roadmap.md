@@ -1,6 +1,6 @@
 # Roadmap
 
-- [ ] Build the real admin project-transfer workflow using the Lovable account connector; blocked until a workspace owner creates and links a Lovable OAuth client with offline access. Lovable API cannot initiate ownership transfer, and one admin can connect one account at a time; the app must guide the native transfer and verify the project in the destination before marking success.
+- [ ] Complete the admin project-transfer workflow: manual tracking and audit history are built; waiting for the workspace owner to create/link the Lovable OAuth client with offline access before account connection, project listing, and destination verification. Lovable API cannot initiate ownership transfer; the app must guide the native transfer and verify the same project ID in the destination before marking success. Owner confirmed they will set up the client.
 
 - [ ] Build customer domain connections that actually serve the app over HTTPS; blocked on moving the live app to a hosting provider that supports multiple customer domains and granting access to that provider. Lovable hosting supports a project domain, not per-customer domain routing.
 

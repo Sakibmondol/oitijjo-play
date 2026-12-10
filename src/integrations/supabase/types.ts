@@ -338,6 +338,76 @@ export type Database = {
         }
         Relationships: []
       }
+      project_transfer_events: {
+        Row: {
+          actor_id: string
+          created_at: string
+          details: NonNullable<Json>
+          event_type: string
+          id: string
+          transfer_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          details?: NonNullable<Json>
+          event_type: string
+          id?: string
+          transfer_id: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          event_type?: string
+          id?: string
+          transfer_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_transfer_events_transfer_id_fkey"
+            columns: ["transfer_id"]
+            isOneToOne: false
+            referencedRelation: "project_transfer_records"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_transfer_records: {
+        Row: {
+          created_at: string
+          created_by: string
+          destination_email: string
+          id: string
+          project_id: string | null
+          project_name: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          destination_email: string
+          id?: string
+          project_id?: string | null
+          project_name: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          destination_email?: string
+          id?: string
+          project_id?: string | null
+          project_name?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       r2_movies: {
         Row: {
           bucket_name: string

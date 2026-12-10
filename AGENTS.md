@@ -17,3 +17,4 @@
 - Bulk episode AI drafts: the browser extracts a few low-res frames per video and sends only those to the admin-checked `episode-ai-draft` function; nothing is saved or uploaded until the admin approves, and approved episodes never overwrite a slot that already has a video.
 - Keep ad targeting in a shared pure helper used by customer placements and tests, so global ads remain global and series-targeted ads only show on their matching series.
 - Store homepage hero eligibility on each series with a default-off field, so only explicit admin selections appear to customers.
+- Keep project-transfer records behind the admin-validated `project-transfer-manager` Edge Function; only destination-side visibility of the same project ID may mark a transfer verified.

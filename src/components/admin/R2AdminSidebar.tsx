@@ -14,6 +14,7 @@ import {
   Package,
   Settings,
   HardDrive,
+  ArrowLeftRight,
   LogOut,
   Menu,
   X,
@@ -41,6 +42,7 @@ const sidebarItems = [
   { icon: HardDrive, label: "R2 স্টোরেজ", path: "/admin/storage" },
   { icon: HardDrive, label: "Backblaze B2", path: "/admin/b2-storage" },
   { icon: HardDrive, label: "TeraBox", path: "/admin/terabox-storage" },
+  { icon: ArrowLeftRight, label: "প্রজেক্ট স্থানান্তর", path: "/admin/project-transfers" },
   { icon: Settings, label: "সেটিংস", path: "/admin/settings" },
 ];
 

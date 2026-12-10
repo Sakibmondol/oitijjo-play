@@ -176,6 +176,13 @@
       "when": 1796379496149,
       "tag": "0024_add_series_home_banner_flag",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796903780021,
+      "tag": "0025_create_project_transfer_tracking",
+      "breakpoints": true
     }
   ]
 }
