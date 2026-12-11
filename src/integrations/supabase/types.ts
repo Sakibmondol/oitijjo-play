@@ -338,6 +338,46 @@ export type Database = {
         }
         Relationships: []
       }
+      lovable_transfer_accounts: {
+        Row: {
+          created_at: string
+          created_by: string
+          email: string
+          encrypted_api_key: string
+          id: string
+          key_last4: string | null
+          label: string
+          last_verified_at: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          email: string
+          encrypted_api_key: string
+          id?: string
+          key_last4?: string | null
+          label: string
+          last_verified_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          email?: string
+          encrypted_api_key?: string
+          id?: string
+          key_last4?: string | null
+          label?: string
+          last_verified_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       project_transfer_events: {
         Row: {
           actor_id: string
@@ -378,33 +418,45 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string
+          destination_account_id: string | null
           destination_email: string
+          error_detail: string | null
           id: string
           project_id: string | null
           project_name: string
+          source_account_id: string | null
           status: string
           updated_at: string
+          verified_at: string | null
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
+          destination_account_id?: string | null
           destination_email: string
+          error_detail?: string | null
           id?: string
           project_id?: string | null
           project_name: string
+          source_account_id?: string | null
           status?: string
           updated_at?: string
+          verified_at?: string | null
         }
         Update: {
           created_at?: string
           created_by?: string
+          destination_account_id?: string | null
           destination_email?: string
+          error_detail?: string | null
           id?: string
           project_id?: string | null
           project_name?: string
+          source_account_id?: string | null
           status?: string
           updated_at?: string
+          verified_at?: string | null
         }
         Relationships: []
       }
