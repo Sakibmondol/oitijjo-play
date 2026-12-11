@@ -25,7 +25,7 @@ Edge Function-এর সিক্রেট হিসেবে একটি শ�
 (Lovable API key এনক্রিপ্ট করে রাখার জন্য):
 
 ```bash
-supabase secrets set LOVABLE_CREDENTIALS_ENCRYPTION_KEY="<শক্তিশালী র‍্যান্ডম কি>"
+supabase secrets set TRANSFER_CREDENTIALS_ENCRYPTION_KEY="<শক্তিশালী র‍্যান্ডম কি>"
 ```
 
 সতর্কতা: এই কি কখনো বদলাবেন না — বদলালে আগের সংরক্ষিত API key আর পড়া যাবে না।

@@ -13,9 +13,9 @@ const b64 = (value: Uint8Array) => btoa(String.fromCharCode(...value));
 const unb64 = (value: string) => Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
 
 async function cryptKey() {
-  const raw = Deno.env.get("LOVABLE_CREDENTIALS_ENCRYPTION_KEY");
+  const raw = Deno.env.get("TRANSFER_CREDENTIALS_ENCRYPTION_KEY");
   if (!raw) {
-    throw new LovableCredentialsError("Lovable চাবির এনক্রিপশন প্রস্তুত নয় — LOVABLE_CREDENTIALS_ENCRYPTION_KEY সেট করুন।", 503);
+    throw new LovableCredentialsError("Lovable চাবির এনক্রিপশন প্রস্তুত নয় — TRANSFER_CREDENTIALS_ENCRYPTION_KEY সেট করুন।", 503);
   }
   return crypto.subtle.importKey(
     "raw",
