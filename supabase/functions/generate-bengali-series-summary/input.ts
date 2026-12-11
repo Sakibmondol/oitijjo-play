@@ -13,7 +13,7 @@ export interface SummaryInput {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const boundedString = (value: unknown, maxLength: number) =>
+const boundedString = (value: unknown, maxLength: number): value is string =>
   typeof value === "string" && value.trim().length > 0 && value.trim().length <= maxLength;
 
 export function parseSummaryInput(value: unknown): SummaryInput | null {

@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders as supabaseCorsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { AwsClient } from "npm:aws4fetch@1.0.20";
 import { allowsR2Upload, appendR2UploadOrigin, isMissingR2CorsConfig, type R2CorsRule } from "../_shared/r2-cors.ts";
@@ -7,6 +7,8 @@ import { createMultipartInitiationUrl, getExistingVideoContentType, validateExis
 
 const ENCRYPTION_KEY_NAME = "R2_CREDENTIALS_ENCRYPTION_KEY";
 const CLOUDFLARE_API_BASE = "https://connector-gateway.lovable.dev/cloudflare/client/v4";
+type DbClient = SupabaseClient<any>;
+
 const MAX_SINGLE_UPLOAD = 5 * 1024 ** 3;
 const DEFAULT_PART_SIZE = 64 * 1024 ** 2;
 const MIN_PART_SIZE = 5 * 1024 ** 2;
@@ -164,7 +166,7 @@ async function requireAdmin(request: Request) {
   return { client, serverClient, user };
 }
 
-async function getConnection(client: ReturnType<typeof createClient>, id: string, includeDisabled = false, serverClient = client): Promise<R2Context> {
+async function getConnection(client: DbClient, id: string, includeDisabled = false, serverClient = client): Promise<R2Context> {
   const { data, error } = await client.from("r2_storage_connections")
     .select("id,storage_name,account_id,bucket_name,endpoint_url,is_enabled,priority,connection_status,last_tested_at,usage_bytes,object_count,usage_checked_at,created_at,updated_at,archived_at")
     .eq("id", id).is("archived_at", null).maybeSingle();
@@ -176,11 +178,11 @@ async function getConnection(client: ReturnType<typeof createClient>, id: string
   return { ...connection, credentials: await decryptCredentials(runtime[0].encrypted_credentials) };
 }
 
-async function getRuntimeContext(client: ReturnType<typeof createClient>, connectionId: string, serverClient = client): Promise<R2Context> {
+async function getRuntimeContext(client: DbClient, connectionId: string, serverClient = client): Promise<R2Context> {
   return getConnection(client, connectionId, true, serverClient);
 }
 
-async function updateStatus(serverClient: ReturnType<typeof createClient>, connection: R2Context, status: "healthy" | "unhealthy", usageBytes?: number, objectCount?: number) {
+async function updateStatus(serverClient: DbClient, connection: R2Context, status: "healthy" | "unhealthy", usageBytes?: number, objectCount?: number) {
   const { error } = await serverClient.rpc("r2_update_connection_status_server", {
     _id: connection.id,
     _status: status,
@@ -192,7 +194,7 @@ async function updateStatus(serverClient: ReturnType<typeof createClient>, conne
 }
 
 async function updateHistoryForSession(
-  client: ReturnType<typeof createClient>,
+  client: DbClient,
   sessionId: string,
   update: { status: string; error_message?: string | null; completed_at?: string | null; movie_id?: string | null },
 ) {
@@ -201,7 +203,7 @@ async function updateHistoryForSession(
 }
 
 async function updateSessionStatus(
-  serverClient: ReturnType<typeof createClient>,
+  serverClient: DbClient,
   sessionId: string,
   update: Record<string, unknown>,
   allowedCurrentStatuses: string[],
@@ -222,7 +224,7 @@ async function updateSessionStatus(
   return session;
 }
 
-function startConnectionTest(client: ReturnType<typeof createClient>, serverClient: ReturnType<typeof createClient>, id: string) {
+function startConnectionTest(client: DbClient, serverClient: DbClient, id: string) {
   return getRuntimeContext(client, id, serverClient).then(async (connection) => {
     const [listResult, metricsResult] = await Promise.allSettled([
       listObjects(connection, "videos/", 1000),
@@ -328,8 +330,8 @@ async function getCloudflareR2Metrics(connection: R2Context): Promise<R2Metrics 
   const row = envelope.data?.viewer?.accounts?.[0]?.r2StorageAdaptiveGroups?.[0];
   if (!row?.max) return null;
   return {
-    payloadSize: safeInteger(row.max.payloadSize),
-    objectCount: safeInteger(row.max.objectCount),
+    payloadSize: safeInteger(row.max.payloadSize, "R2 payload size"),
+    objectCount: safeInteger(row.max.objectCount, "R2 object count"),
     datetime: row.dimensions?.datetime ?? null,
   };
 }
@@ -394,7 +396,7 @@ function validateAllowedOrigin(origin: string) {
   return parsed.origin;
 }
 
-async function startMultipart(client: ReturnType<typeof createClient>, userId: string, connection: R2Context, body: Record<string, unknown>) {
+async function startMultipart(client: DbClient, userId: string, connection: R2Context, body: Record<string, unknown>) {
   const fileName = text(body.fileName, "File name", 255);
   const extension = fileName.split(".").pop()?.toLowerCase() ?? "";
   if (!VIDEO_EXTENSIONS.has(extension)) throw new HttpError("শুধু ভিডিও ফাইল আপলোড করা যাবে।");
@@ -474,8 +476,8 @@ async function startMultipart(client: ReturnType<typeof createClient>, userId: s
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return json({ error: "এই অনুরোধটি গ্রহণ করা যাচ্ছে না।" }, 405);
-  let client: ReturnType<typeof createClient>;
-  let serverClient: ReturnType<typeof createClient>;
+  let client: DbClient;
+  let serverClient: DbClient;
   let userId = "";
   try {
     ({ client, serverClient, user: { id: userId } } = await requireAdmin(request));
