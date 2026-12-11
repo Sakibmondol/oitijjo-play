@@ -96,6 +96,13 @@ const SeriesDetail = () => {
     setSeasonDropdownOpen(false);
   };
 
+  // Tapping a number button or a list row selects that episode AND plays it,
+  // so the featured card and the in-app player follow the tap.
+  const handleSelectEpisode = (index: number, episode: Episode) => {
+    setSelectedEpisode(index);
+    void handleWatch(episode);
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
@@ -209,7 +216,7 @@ const SeriesDetail = () => {
               {currentSeason?.episodes.map((ep, i) => (
                 <button
                   key={ep.id}
-                  onClick={() => setSelectedEpisode(i)}
+                  onClick={() => handleSelectEpisode(i, ep)}
                   className={`relative w-10 h-10 rounded-lg text-xs font-bold flex items-center justify-center transition-all ${
                     selectedEpisode === i
                       ? "bg-primary text-primary-foreground scale-110 shadow-md"
@@ -306,7 +313,7 @@ const SeriesDetail = () => {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ delay: i * 0.04 }}
-                  onClick={() => setSelectedEpisode(i)}
+                  onClick={() => handleSelectEpisode(i, ep)}
                   className={`flex items-center gap-3 p-2.5 rounded-lg border transition-all cursor-pointer ${
                     selectedEpisode === i
                       ? "bg-primary/5 border-primary/40"
