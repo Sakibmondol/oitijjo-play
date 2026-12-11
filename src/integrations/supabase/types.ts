@@ -200,6 +200,46 @@ export type Database = {
           },
         ]
       }
+      lovable_transfer_accounts: {
+        Row: {
+          created_at: string
+          created_by: string
+          email: string
+          encrypted_api_key: string
+          id: string
+          key_last4: string | null
+          label: string
+          last_verified_at: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          email: string
+          encrypted_api_key: string
+          id?: string
+          key_last4?: string | null
+          label: string
+          last_verified_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          email?: string
+          encrypted_api_key?: string
+          id?: string
+          key_last4?: string | null
+          label?: string
+          last_verified_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           created_at: string
@@ -338,46 +378,6 @@ export type Database = {
         }
         Relationships: []
       }
-      lovable_transfer_accounts: {
-        Row: {
-          created_at: string
-          created_by: string
-          email: string
-          encrypted_api_key: string
-          id: string
-          key_last4: string | null
-          label: string
-          last_verified_at: string | null
-          status: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          created_by: string
-          email: string
-          encrypted_api_key: string
-          id?: string
-          key_last4?: string | null
-          label: string
-          last_verified_at?: string | null
-          status?: string
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          created_by?: string
-          email?: string
-          encrypted_api_key?: string
-          id?: string
-          key_last4?: string | null
-          label?: string
-          last_verified_at?: string | null
-          status?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
       project_transfer_events: {
         Row: {
           actor_id: string
@@ -458,7 +458,22 @@ export type Database = {
           updated_at?: string
           verified_at?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "project_transfer_records_destination_account_id_fkey"
+            columns: ["destination_account_id"]
+            isOneToOne: false
+            referencedRelation: "lovable_transfer_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_transfer_records_source_account_id_fkey"
+            columns: ["source_account_id"]
+            isOneToOne: false
+            referencedRelation: "lovable_transfer_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       r2_movies: {
         Row: {
