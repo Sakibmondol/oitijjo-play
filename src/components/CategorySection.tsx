@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useSeries } from "@/context/SeriesContext";
+import { collectGenres, genreKey, seriesInGenre } from "@/lib/genres";
 import { motion } from "framer-motion";
 import { Film, Sword, Heart, Laugh, Ghost, Flame, Sparkles, Drama, Clapperboard } from "lucide-react";
 
@@ -18,11 +19,16 @@ const categoryStyles: Record<string, { gradient: string; icon: React.ElementType
 
 const defaultStyle = { gradient: "from-primary/80 to-accent/60", icon: Clapperboard };
 
+const stylesByKey = Object.fromEntries(
+  Object.entries(categoryStyles).map(([name, style]) => [genreKey(name), style]),
+);
+
 const CategorySection = () => {
   const { allSeries } = useSeries();
-  const allGenres = [...new Set(allSeries.flatMap((s) => s.genre))];
+  // Group admin genre spellings ("Drama" / "drama") into one category card.
+  const genreGroups = collectGenres(allSeries);
 
-  if (allGenres.length === 0) return null;
+  if (genreGroups.length === 0) return null;
 
   return (
     <section className="py-6">
@@ -33,26 +39,27 @@ const CategorySection = () => {
         </div>
 
         <div className="flex gap-2.5 overflow-x-auto scrollbar-hide pb-2">
-          {allGenres.map((genre, i) => {
-            const style = categoryStyles[genre] || defaultStyle;
+          {genreGroups.map((genre, i) => {
+            const style = stylesByKey[genre.key] || defaultStyle;
             const Icon = style.icon;
-            const count = allSeries.filter((s) => s.genre.includes(genre)).length;
+            const inGenre = seriesInGenre(allSeries, genre.key);
+            const count = inGenre.length;
             // Get a thumbnail from a series in this genre
-            const thumb = allSeries.find((s) => s.genre.includes(genre))?.thumbnail;
+            const thumb = inGenre[0]?.thumbnail;
 
             return (
               <motion.div
-                key={genre}
+                key={genre.key}
                 initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: i * 0.05 }}
               >
                 <Link
-                  to={`/genres?category=${encodeURIComponent(genre)}`}
+                  to={`/genres?category=${encodeURIComponent(genre.label)}`}
                   className="relative block w-28 h-36 rounded-xl overflow-hidden flex-shrink-0 group"
                 >
                   {/* Background thumbnail */}
-                  {thumb && <img src={thumb} alt={genre} className="absolute inset-0 w-full h-full object-cover" />}
+                  {thumb && <img src={thumb} alt={genre.label} className="absolute inset-0 w-full h-full object-cover" />}
                   {/* Gradient overlay */}
                   <div className={`absolute inset-0 bg-gradient-to-t ${style.gradient}`} />
                   {/* Content */}
@@ -60,7 +67,7 @@ const CategorySection = () => {
                     <div className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-sm flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
                       <Icon size={20} className="text-white" />
                     </div>
-                    <span className="text-white text-xs font-bold leading-tight">{genre}</span>
+                    <span className="text-white text-xs font-bold leading-tight">{genre.label}</span>
                     <span className="text-white/60 text-[9px] mt-0.5">{count} সিরিজ</span>
                   </div>
                 </Link>

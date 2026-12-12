@@ -1,10 +1,12 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Star, Play, Lock, Clock, Calendar, Download, ChevronDown, Eye, Heart, LoaderCircle, X } from "lucide-react";
 import { motion } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import AdBanner from "@/components/AdBanner";
+import SeriesCard from "@/components/SeriesCard";
+import { hasGenre } from "@/lib/genres";
 import { useSeries } from "@/context/SeriesContext";
 import { usePremium } from "@/hooks/usePremium";
 import { useWatchlist } from "@/hooks/useWatchlist";
@@ -28,6 +30,17 @@ const SeriesDetail = () => {
   const [player, setPlayer] = useState<{ episodeId: string; title: string; poster?: string; src?: string; subtitle?: string | null; b2?: boolean; error?: string } | null>(null);
   const playerRef = useRef<HTMLDivElement>(null);
   const playRequest = useRef(0);
+
+  // Opening another series (e.g. from the related section below) reuses this
+  // page component, so reset the episode/player state for the new series.
+  useEffect(() => {
+    setSelectedSeason(0);
+    setSelectedEpisode(0);
+    setSeasonDropdownOpen(false);
+    playRequest.current++;
+    setPlayer(null);
+    window.scrollTo({ top: 0 });
+  }, [id]);
 
   const functionError = async (error: unknown, fallback: string) => {
     if (error && typeof error === "object" && "context" in error && (error as { context: unknown }).context instanceof Response) {
@@ -114,6 +127,15 @@ const SeriesDetail = () => {
     const duration = episode.duration?.trim();
     return duration && !/^0(\s*min)?$/i.test(duration) ? duration : null;
   };
+
+  // Other series below the episode area: same-genre first (the genre the
+  // admin assigned), then the rest, never the current series itself.
+  const otherSeries = allSeries.filter((s) => s.id !== series.id);
+  const sameGenreSeries = otherSeries.filter((s) => s.genre.some((g) => hasGenre(series, g)));
+  const relatedSeries = [
+    ...sameGenreSeries,
+    ...otherSeries.filter((s) => !sameGenreSeries.includes(s)),
+  ].slice(0, 10);
 
   return (
     <div className="min-h-screen bg-background">
@@ -322,6 +344,18 @@ const SeriesDetail = () => {
             {/* Player Page Bottom Ad */}
             <div className="mt-4"><AdBanner position="player_bottom" seriesId={series.id} /></div>
           </div>
+
+          {/* Related / other series */}
+          {relatedSeries.length > 0 && (
+            <section className="mt-8">
+              <h2 className="font-display text-xl tracking-wide text-foreground mb-3">📺 আরও সিরিজ</h2>
+              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
+                {relatedSeries.map((s, i) => (
+                  <SeriesCard key={s.id} series={s} index={i} />
+                ))}
+              </div>
+            </section>
+          )}
         </motion.div>
       </div>
 

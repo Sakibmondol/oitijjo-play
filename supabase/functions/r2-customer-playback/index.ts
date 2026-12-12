@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders as supabaseCorsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { AwsClient } from "npm:aws4fetch@1.0.20";
-import { toCustomerMovie } from "../_shared/r2-customer-catalog.ts";
+import { excludeEpisodeMovies, toCustomerMovie } from "../_shared/r2-customer-catalog.ts";
 
 const corsHeaders = {
   ...supabaseCorsHeaders,
@@ -55,7 +55,20 @@ Deno.serve(async (request) => {
       console.error("Customer movie catalog could not be loaded:", error.message);
       return json({ error: "মুভির তালিকা আনা যায়নি।" }, 500);
     }
-    return json({ movies: (data ?? []).map((movie) => toCustomerMovie(movie as Record<string, unknown>)) });
+    // Episode files share this catalog (episodes.r2_movie_id links here);
+    // they belong to their series/genre, not the customer movie listing.
+    const { data: episodeRows, error: episodeError } = await serverClient.from("episodes")
+      .select("r2_movie_id")
+      .not("r2_movie_id", "is", null);
+    if (episodeError) {
+      console.error("Episode catalog links could not be loaded:", episodeError.message);
+      return json({ error: "মুভির তালিকা আনা যায়নি।" }, 500);
+    }
+    const movies = excludeEpisodeMovies(
+      (data ?? []).map((movie) => toCustomerMovie(movie as Record<string, unknown>)),
+      (episodeRows ?? []).map((row) => (row as { r2_movie_id: string | null }).r2_movie_id),
+    );
+    return json({ movies });
   }
 
   const anon = Deno.env.get("SUPABASE_ANON_KEY");

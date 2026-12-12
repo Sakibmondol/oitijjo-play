@@ -20,3 +20,17 @@ export function toCustomerMovie(row: Record<string, unknown>): CustomerMovie {
     uploaded_at: typeof row.uploaded_at === "string" ? row.uploaded_at : "",
   };
 }
+// Episode uploads live in the same storage catalog as standalone movies
+// (episodes link to catalog rows), so the customer movie listing must drop
+// every catalog item that is linked as a series episode. Storage stays
+// combined; only the customer panel separates movies from drama/series.
+export function excludeEpisodeMovies<T extends { id: string }>(
+  movies: T[],
+  episodeMovieIds: Iterable<string | null | undefined>,
+): T[] {
+  const episodeIds = new Set(
+    [...episodeMovieIds].filter((id): id is string => typeof id === "string" && id !== ""),
+  );
+  if (episodeIds.size === 0) return movies;
+  return movies.filter((movie) => !episodeIds.has(movie.id));
+}

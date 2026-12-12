@@ -4,21 +4,27 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import SeriesCard from "@/components/SeriesCard";
 import { useSeries } from "@/context/SeriesContext";
+import { collectGenres, genreKey, seriesInGenre } from "@/lib/genres";
 import { motion } from "framer-motion";
 
 const Genres = () => {
   const { allSeries, isLoading } = useSeries();
   const [searchParams] = useSearchParams();
   const categoryFromUrl = searchParams.get("category");
-  const allGenres = [...new Set(allSeries.flatMap((s) => s.genre))];
-  const [selectedGenre, setSelectedGenre] = useState<string | null>(categoryFromUrl);
+  // Genres are free text in the admin form; group spellings like "Drama" /
+  // "drama" into one category so a series lands in its genre's place.
+  const genreGroups = collectGenres(allSeries);
+  const [selectedKey, setSelectedKey] = useState<string | null>(
+    categoryFromUrl ? genreKey(categoryFromUrl) : null,
+  );
 
   useEffect(() => {
-    if (categoryFromUrl) setSelectedGenre(categoryFromUrl);
+    if (categoryFromUrl) setSelectedKey(genreKey(categoryFromUrl));
   }, [categoryFromUrl]);
 
+  const selectedGenre = genreGroups.find((g) => g.key === selectedKey) ?? null;
   const filtered = selectedGenre
-    ? allSeries.filter((s) => s.genre.includes(selectedGenre))
+    ? seriesInGenre(allSeries, selectedGenre.key)
     : allSeries;
 
   return (
@@ -29,16 +35,16 @@ const Genres = () => {
 
         {/* Category pills */}
         <div className="flex flex-wrap gap-1.5 mb-5">
-          <button onClick={() => setSelectedGenre(null)}
+          <button onClick={() => setSelectedKey(null)}
             className={`px-3 py-1.5 rounded-lg text-[10px] font-medium transition-colors ${!selectedGenre ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground hover:text-foreground"}`}>
             সব
           </button>
-          {allGenres.map((genre) => {
-            const count = allSeries.filter((s) => s.genre.includes(genre)).length;
+          {genreGroups.map((genre) => {
+            const count = seriesInGenre(allSeries, genre.key).length;
             return (
-              <button key={genre} onClick={() => setSelectedGenre(genre)}
-                className={`px-3 py-1.5 rounded-lg text-[10px] font-medium transition-colors ${selectedGenre === genre ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground hover:text-foreground"}`}>
-                {genre} <span className="opacity-60">({count})</span>
+              <button key={genre.key} onClick={() => setSelectedKey(genre.key)}
+                className={`px-3 py-1.5 rounded-lg text-[10px] font-medium transition-colors ${selectedGenre?.key === genre.key ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground hover:text-foreground"}`}>
+                {genre.label} <span className="opacity-60">({count})</span>
               </button>
             );
           })}
@@ -49,10 +55,10 @@ const Genres = () => {
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
             className="mb-4 p-3 glass rounded-xl flex items-center justify-between">
             <div>
-              <h2 className="font-display text-lg">{selectedGenre}</h2>
+              <h2 className="font-display text-lg">{selectedGenre.label}</h2>
               <p className="text-[10px] text-muted-foreground">{filtered.length} সিরিজ পাওয়া গেছে</p>
             </div>
-            <button onClick={() => setSelectedGenre(null)} className="text-[10px] text-primary hover:underline">সব দেখুন</button>
+            <button onClick={() => setSelectedKey(null)} className="text-[10px] text-primary hover:underline">সব দেখুন</button>
           </motion.div>
         )}
 
@@ -70,14 +76,14 @@ const Genres = () => {
         ) : (
           /* Show all categories with their series */
           <div className="space-y-6">
-            {allGenres.map((genre) => {
-              const genreSeries = allSeries.filter((s) => s.genre.includes(genre));
+            {genreGroups.map((genre) => {
+              const genreSeries = seriesInGenre(allSeries, genre.key);
               if (genreSeries.length === 0) return null;
               return (
-                <div key={genre}>
+                <div key={genre.key}>
                   <div className="flex items-center justify-between mb-2">
-                    <h3 className="font-display text-base">{genre}</h3>
-                    <button onClick={() => setSelectedGenre(genre)} className="text-[10px] text-primary hover:underline">
+                    <h3 className="font-display text-base">{genre.label}</h3>
+                    <button onClick={() => setSelectedKey(genre.key)} className="text-[10px] text-primary hover:underline">
                       সব দেখুন ({genreSeries.length}) →
                     </button>
                   </div>

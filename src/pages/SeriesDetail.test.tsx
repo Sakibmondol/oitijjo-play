@@ -5,6 +5,7 @@ import type { Series } from "@/data/series";
 
 const mockInvoke = vi.hoisted(() => vi.fn());
 const mockNavigate = vi.hoisted(() => vi.fn());
+const mockSeriesList = vi.hoisted(() => ({ current: [] as Series[] }));
 
 const makeEpisode = (number: number, title: string) => ({
   id: `ep-${number}`,
@@ -44,7 +45,11 @@ vi.mock("react-router-dom", () => ({
 }));
 
 vi.mock("@/context/SeriesContext", () => ({
-  useSeries: () => ({ allSeries: [testSeries] }),
+  useSeries: () => ({ allSeries: mockSeriesList.current }),
+}));
+
+vi.mock("@/components/SeriesCard", () => ({
+  default: ({ series }: { series: Series }) => <a href={`/series/${series.id}`}>{series.title}</a>,
 }));
 
 vi.mock("@/hooks/usePremium", () => ({
@@ -74,7 +79,9 @@ vi.mock("@/components/AdBanner", () => ({ default: () => null }));
 describe("SeriesDetail episode selection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockSeriesList.current = [testSeries];
     Element.prototype.scrollIntoView = vi.fn();
+    window.scrollTo = vi.fn();
     mockInvoke.mockResolvedValue({ data: { url: "https://signed.example/ep.mp4", subtitleUrl: null }, error: null });
   });
 
@@ -105,5 +112,28 @@ describe("SeriesDetail episode selection", () => {
 
     await waitFor(() => expect(screen.getByText("এখন চলছে: Episode Three")).toBeInTheDocument());
     expect(screen.getByText("E03")).toBeInTheDocument();
+  });
+
+  it("shows other series below the episodes, same genre first, excluding itself", () => {
+    const other = (id: string, title: string, genre: string[]): Series => ({
+      ...testSeries, id, title, genre,
+    });
+    mockSeriesList.current = [
+      testSeries,
+      other("s2", "Romance Series", ["Romance"]),
+      other("s3", "Action Series", ["action"]),
+    ];
+    render(<SeriesDetail />);
+
+    expect(screen.getByText("📺 আরও সিরিজ")).toBeInTheDocument();
+    const cards = screen.getAllByRole("link").filter((a) => a.getAttribute("href")?.startsWith("/series/"));
+    expect(cards.map((a) => a.textContent)).toEqual(["Action Series", "Romance Series"]);
+    expect(cards.map((a) => a.getAttribute("href"))).toEqual(["/series/s3", "/series/s2"]);
+  });
+
+  it("hides the related section when there are no other series", () => {
+    render(<SeriesDetail />);
+
+    expect(screen.queryByText("📺 আরও সিরিজ")).not.toBeInTheDocument();
   });
 });
