@@ -40,7 +40,7 @@ const SeriesDetail = () => {
   // Stored (R2/B2) episodes play inside the page, like movies — the video link is never shown.
   const playInApp = async (episode: Episode) => {
     const request = ++playRequest.current;
-    setPlayer({ episodeId: episode.id, title: episode.title, poster: episode.thumbnail });
+    setPlayer({ episodeId: episode.id, title: episode.title.trim() && episode.title.trim() !== series?.title.trim() ? episode.title : `এপিসোড ${episode.number}`, poster: episode.thumbnail });
     requestAnimationFrame(() => playerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
     const fn = episode.b2MovieId ? "b2-customer-playback" : "r2-customer-playback";
     const { data, error } = await supabase.functions.invoke(fn, {
@@ -49,10 +49,10 @@ const SeriesDetail = () => {
     if (request !== playRequest.current) return;
     if (error || !data || typeof data.url !== "string") {
       const message = await functionError(error, "ভিডিও চালু করা যায়নি।");
-      setPlayer({ episodeId: episode.id, title: episode.title, poster: episode.thumbnail, error: message });
+      setPlayer({ episodeId: episode.id, title: episode.title.trim() && episode.title.trim() !== series?.title.trim() ? episode.title : `এপিসোড ${episode.number}`, poster: episode.thumbnail, error: message });
       return;
     }
-    setPlayer({ episodeId: episode.id, title: episode.title, poster: episode.thumbnail, src: data.url, subtitle: data.subtitleUrl ?? null, b2: Boolean(episode.b2MovieId) });
+    setPlayer({ episodeId: episode.id, title: episode.title.trim() && episode.title.trim() !== series?.title.trim() ? episode.title : `এপিসোড ${episode.number}`, poster: episode.thumbnail, src: data.url, subtitle: data.subtitleUrl ?? null, b2: Boolean(episode.b2MovieId) });
   };
 
   const handleWatch = async (episode: Episode | undefined) => {
@@ -101,6 +101,18 @@ const SeriesDetail = () => {
   const handleSelectEpisode = (index: number, episode: Episode) => {
     setSelectedEpisode(index);
     void handleWatch(episode);
+  };
+
+  // Episodes saved with the series title repeated (and no duration) would
+  // otherwise show the same name and "0 min" on every card. Show the episode
+  // number instead, and hide a missing duration, until real data is entered.
+  const episodeTitle = (episode: Episode) =>
+    episode.title.trim() && episode.title.trim() !== series.title.trim()
+      ? episode.title
+      : `এপিসোড ${episode.number}`;
+  const episodeDuration = (episode: Episode) => {
+    const duration = episode.duration?.trim();
+    return duration && !/^0(\s*min)?$/i.test(duration) ? duration : null;
   };
 
   return (
@@ -283,10 +295,12 @@ const SeriesDetail = () => {
                         <span className="px-1.5 py-0.5 rounded bg-green-500/10 text-green-400 text-[9px] font-bold">FREE</span>
                       )}
                     </div>
-                    <h3 className="text-sm font-semibold text-foreground line-clamp-1">{currentEp.title}</h3>
-                    <span className="flex items-center gap-0.5 text-[10px] text-muted-foreground mt-0.5">
-                      <Clock size={9} /> {currentEp.duration}
-                    </span>
+                    <h3 className="text-sm font-semibold text-foreground line-clamp-1">{episodeTitle(currentEp)}</h3>
+                    {episodeDuration(currentEp) && (
+                      <span className="flex items-center gap-0.5 text-[10px] text-muted-foreground mt-0.5">
+                        <Clock size={9} /> {episodeDuration(currentEp)}
+                      </span>
+                    )}
                     <div className="flex gap-1.5 mt-2">
                       <button
                         onClick={() => void handleWatch(currentEp)}
@@ -304,43 +318,6 @@ const SeriesDetail = () => {
                 </div>
               </motion.div>
             )}
-
-            {/* All Episodes List - Compact */}
-            <div className="flex flex-col gap-1.5">
-              {currentSeason?.episodes.map((ep, i) => (
-                <motion.div
-                  key={ep.id}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: i * 0.04 }}
-                  onClick={() => handleSelectEpisode(i, ep)}
-                  className={`flex items-center gap-3 p-2.5 rounded-lg border transition-all cursor-pointer ${
-                    selectedEpisode === i
-                      ? "bg-primary/5 border-primary/40"
-                      : "bg-card/50 border-border/50 hover:border-primary/20"
-                  }`}
-                >
-                  <div className="w-6 text-center font-bold text-sm text-muted-foreground">{ep.number}</div>
-                  <div className="relative w-20 aspect-video rounded-md overflow-hidden flex-shrink-0">
-                    <img src={ep.thumbnail} alt={ep.title} className="w-full h-full object-cover" loading="lazy" />
-                    <div className="absolute inset-0 flex items-center justify-center bg-background/30 opacity-0 hover:opacity-100 transition-opacity">
-                      <Play size={16} className="text-primary" />
-                    </div>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <h3 className="text-xs font-medium text-foreground truncate">{ep.title}</h3>
-                    <span className="text-[10px] text-muted-foreground flex items-center gap-0.5">
-                      <Clock size={8} /> {ep.duration}
-                    </span>
-                  </div>
-                  {ep.isPremium ? (
-                    <Lock size={11} className="text-yellow-500 flex-shrink-0" />
-                  ) : (
-                    <span className="text-[8px] text-green-400 font-bold flex-shrink-0">FREE</span>
-                  )}
-                </motion.div>
-              ))}
-            </div>
 
             {/* Player Page Bottom Ad */}
             <div className="mt-4"><AdBanner position="player_bottom" seriesId={series.id} /></div>

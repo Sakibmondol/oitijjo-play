@@ -90,16 +90,12 @@ describe("SeriesDetail episode selection", () => {
     );
   });
 
-  it("tapping a list row plays that episode", async () => {
+  it("shows only the selected episode below the numbers, not a long list", () => {
     render(<SeriesDetail />);
 
-    fireEvent.click(screen.getByText("Episode Three"));
-
-    await waitFor(() => expect(screen.getByText("এখন চলছে: Episode Three")).toBeInTheDocument());
-    expect(mockInvoke).toHaveBeenCalledWith(
-      "r2-customer-playback",
-      { body: { movieId: "r2-3", episodeId: "ep-3" } },
-    );
+    expect(screen.getAllByText("Episode One")).toHaveLength(1);
+    expect(screen.queryByText("Episode Two")).not.toBeInTheDocument();
+    expect(screen.queryByText("Episode Three")).not.toBeInTheDocument();
   });
 
   it("the featured card follows the tapped episode", async () => {
