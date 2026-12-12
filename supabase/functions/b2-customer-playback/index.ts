@@ -10,7 +10,7 @@ Deno.serve(async req=>{
     const body=await req.json();
     if(body?.action==='list-movies') {
       z.object({action:z.literal('list-movies')}).strict().parse(body);
-      const {data,error}=await server().from('b2_movies').select('id,title,description,poster_url,file_size,is_premium,uploaded_at').eq('upload_status','uploaded').order('uploaded_at',{ascending:false});
+      const {data,error}=await server().from('b2_movies').select('id,title,description,poster_url,file_size,is_premium,genre,uploaded_at').eq('upload_status','uploaded').order('uploaded_at',{ascending:false});
       if(error)throw new B2Error('B2 মুভি তালিকা আনা যায়নি।',500);
       // Episode files share this catalog (episodes.b2_movie_id); keep them
       // in their series/genre, out of the customer movie listing.

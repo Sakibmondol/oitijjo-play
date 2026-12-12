@@ -48,7 +48,7 @@ Deno.serve(async (request) => {
   if (body.action === "list-movies") {
     const serverClient = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await serverClient.from("r2_movies")
-      .select("id,title,description,poster_url,file_size,is_premium,uploaded_at")
+      .select("id,title,description,poster_url,file_size,is_premium,genre,uploaded_at")
       .eq("upload_status", "uploaded")
       .order("uploaded_at", { ascending: false });
     if (error) {

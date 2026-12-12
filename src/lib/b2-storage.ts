@@ -4,7 +4,7 @@ import { putEpisodePart } from "@/lib/r2-episode-upload";
 import { getR2PartRanges, getR2UploadedBytes } from "@/lib/r2-upload";
 
 export type B2Bucket = { id: string; storage_name: string; bucket_name: string; bucket_id: string; endpoint_url: string; region: string; cdn_url: string; is_enabled: boolean; priority: number; capacity_bytes: number | null; warning_bytes: number | null; connection_status: string; last_sync_at: string | null; storage_usage: { storage_bytes: number; file_count: number; warning_active: boolean } | null };
-export type B2Movie = { id: string; title: string; description: string; is_premium: boolean; file_size: number; storage_bucket_id: string; poster_url: string };
+export type B2Movie = { id: string; title: string; description: string; is_premium: boolean; genre: string | null; file_size: number; storage_bucket_id: string; poster_url: string };
 export type B2Upload = { id: string; bucket_id: string; file_name: string; file_size: number; file_last_modified: number; status: string; media_kind: string; movie_id: string | null; uploaded_parts: {partNumber:number;size:number;etag:string}[]; chunk_size: number; title: string; last_error: string | null };
 export type B2Response = { provider?:'r2'|'b2'; id?:string; buckets?: B2Bucket[]; movies?: B2Movie[]; uploads?: B2Upload[]; sessionId?: string; chunkSize?: number; uploadedParts?: B2Upload["uploaded_parts"]; url?: string; movie?: {id:string}; completed?: boolean; storage_bytes?: number; file_count?: number; warning?: boolean };
 export async function b2Request(body: Record<string, unknown>): Promise<B2Response> {

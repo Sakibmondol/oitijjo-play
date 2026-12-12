@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getExistingVideoContentType, validateExistingMovieInput } from "../../supabase/functions/r2-storage-manager/r2-catalog";
+import { getExistingVideoContentType, normalizeMovieGenre, validateExistingMovieInput } from "../../supabase/functions/r2-storage-manager/r2-catalog";
 
 const valid = {
   key: "videos/legacy-film.mp4",
@@ -29,5 +29,21 @@ describe("existing R2 movie catalog import", () => {
     expect(getExistingVideoContentType("videos/old.mp4", "application/octet-stream")).toBe("video/mp4");
     expect(getExistingVideoContentType("videos/old.webm", null)).toBe("video/webm");
     expect(getExistingVideoContentType("videos/old.mov", "video/quicktime; codecs=avc1")).toBe("video/quicktime");
+  });
+
+  it("accepts an optional bounded movie genre and rejects an oversized one", () => {
+    expect(validateExistingMovieInput({ ...valid, genre: "Action" })).toBeNull();
+    expect(validateExistingMovieInput({ ...valid, genre: "" })).toBeNull();
+    expect(validateExistingMovieInput({ ...valid, genre: null })).toBeNull();
+    expect(validateExistingMovieInput({ ...valid, genre: "x".repeat(101) })).toContain("জনরা");
+    expect(validateExistingMovieInput({ ...valid, genre: 42 })).toContain("জনরা");
+  });
+
+  it("normalizes a movie genre label, blank means unassigned", () => {
+    expect(normalizeMovieGenre(" Action ")).toBe("Action");
+    expect(normalizeMovieGenre("")).toBeNull();
+    expect(normalizeMovieGenre("   ")).toBeNull();
+    expect(normalizeMovieGenre(null)).toBeNull();
+    expect(normalizeMovieGenre(undefined)).toBeNull();
   });
 });

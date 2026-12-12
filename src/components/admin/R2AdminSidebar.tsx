@@ -137,7 +137,7 @@ export function R2AdminSidebar({ children, activeConnectionId }: { children: Rea
           />
         )}
       </AnimatePresence>
-      <StorageUploadDialog open={uploadOpen} onClose={()=>setUploadOpen(false)} onComplete={()=>setUploadOpen(false)}/>
+      <StorageUploadDialog withGenre open={uploadOpen} onClose={()=>setUploadOpen(false)} onComplete={()=>setUploadOpen(false)}/>
     </div>
   );
 }

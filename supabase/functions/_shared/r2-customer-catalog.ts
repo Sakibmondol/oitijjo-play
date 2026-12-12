@@ -5,6 +5,9 @@ export type CustomerMovie = {
   poster_url: string;
   file_size: number;
   is_premium: boolean;
+  // Admin-assigned genre label (null when unassigned). Display grouping
+  // only — the file stays in whichever storage it was uploaded to.
+  genre: string | null;
   uploaded_at: string;
 };
 
@@ -17,6 +20,7 @@ export function toCustomerMovie(row: Record<string, unknown>): CustomerMovie {
     poster_url: typeof row.poster_url === "string" ? row.poster_url : "",
     file_size: Number.isSafeInteger(fileSize) && fileSize >= 0 ? fileSize : 0,
     is_premium: row.is_premium === true,
+    genre: typeof row.genre === "string" && row.genre.trim() ? row.genre.trim() : null,
     uploaded_at: typeof row.uploaded_at === "string" ? row.uploaded_at : "",
   };
 }

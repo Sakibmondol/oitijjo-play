@@ -12,15 +12,15 @@ import {useQueryClient} from '@tanstack/react-query';
 
 export function B2UploadDialog({open,onClose,onComplete,title:defaultTitle='',posterUrl='',isPremium=false,bucketId='',resume,mediaKind='video',movieId}:{open:boolean;onClose:()=>void;onComplete:(id:string)=>void;title?:string;posterUrl?:string;isPremium?:boolean;bucketId?:string;resume?:B2Upload;mediaKind?:'video'|'poster'|'thumbnail'|'subtitle';movieId?:string}) {
  const queryClient=useQueryClient();
- const [buckets,setBuckets]=useState<B2Bucket[]>([]);const [selected,setSelected]=useState(bucketId||'auto');const [file,setFile]=useState<File|null>(null);const [title,setTitle]=useState(defaultTitle);const [premium,setPremium]=useState(isPremium);const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(false);const [session,setSession]=useState('');const [error,setError]=useState('');const [percent,setPercent]=useState(0);const [speed,setSpeed]=useState(0);const control=useRef<AbortController|null>(null);
- useEffect(()=>{if(!open)return;setLoading(true);setError('');setFile(null);setSession(resume?.id??'');setTitle(defaultTitle||resume?.title||'');setPremium(isPremium);setSelected(resume?.bucket_id||bucketId||'auto');setPercent(0);void b2Request({action:'list'}).then(r=>setBuckets(r.buckets??[])).catch(e=>setError(e.message)).finally(()=>setLoading(false));},[open]);
+ const [buckets,setBuckets]=useState<B2Bucket[]>([]);const [selected,setSelected]=useState(bucketId||'auto');const [file,setFile]=useState<File|null>(null);const [title,setTitle]=useState(defaultTitle);const [genre,setGenre]=useState('');const [premium,setPremium]=useState(isPremium);const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(false);const [session,setSession]=useState('');const [error,setError]=useState('');const [percent,setPercent]=useState(0);const [speed,setSpeed]=useState(0);const control=useRef<AbortController|null>(null);
+ useEffect(()=>{if(!open)return;setLoading(true);setError('');setFile(null);setSession(resume?.id??'');setTitle(defaultTitle||resume?.title||'');setGenre('');setPremium(isPremium);setSelected(resume?.bucket_id||bucketId||'auto');setPercent(0);void b2Request({action:'list'}).then(r=>setBuckets(r.buckets??[])).catch(e=>setError(e.message)).finally(()=>setLoading(false));},[open]);
  const upload=async()=>{
   if(!file||busy)return;const chosen=selected==='auto'?chooseB2Bucket(buckets,file.size):buckets.find(b=>b.id===selected);if(!chosen){setError('চালু ও যাচাইকৃত স্টোরেজ বেছে নিন।');return;}
   setBusy(true);setError('');const abort=new AbortController();control.current=abort;
   try {
    let currentResume=resume;
    if(session&&!resume){const list=await b2Request({action:'list'});currentResume=list.uploads?.find(u=>u.id===session);}
-   const result=await uploadB2File(file,{bucketId:chosen.id,title:title.trim()||file.name.replace(/\.[^.]*$/,''),isPremium:premium,posterUrl,mediaKind},abort.signal,(p,s)=>{setPercent(p);setSpeed(s);},setSession,currentResume);
+   const result=await uploadB2File(file,{bucketId:chosen.id,title:title.trim()||file.name.replace(/\.[^.]*$/,''),isPremium:premium,posterUrl,mediaKind,...(mediaKind==='video'?{genre:genre.trim()}:{})},abort.signal,(p,s)=>{setPercent(p);setSpeed(s);},setSession,currentResume);
    if(mediaKind!=='video'&&movieId&&result.sessionId)await b2Request({action:'attach-asset',movieId,sessionId:result.sessionId});
    setSession('');void queryClient.invalidateQueries({queryKey:['b2-movies']});onComplete(result.movie?.id||movieId||'');toast.success(mediaKind==='video'?'B2 ভিডিও সংরক্ষিত হয়েছে।':'মুভির ফাইল যুক্ত হয়েছে।');
   } catch(e){setError(abort.signal.aborted?'আপলোড বিরতিতে আছে। একই ফাইল দিয়ে আবার চালান।':e instanceof Error?e.message:'আপলোড ব্যর্থ হয়েছে।');}
@@ -31,6 +31,7 @@ export function B2UploadDialog({open,onClose,onComplete,title:defaultTitle='',po
  {loading?<LoaderCircle className="animate-spin"/>:<div className="space-y-3">
  <Select value={selected} onValueChange={setSelected} disabled={busy||Boolean(session)||mediaKind!=='video'}><SelectTrigger aria-label="B2 আপলোড স্টোরেজ"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="auto">স্বয়ংক্রিয় নির্বাচন</SelectItem>{buckets.filter(b=>b.is_enabled).map(b=><SelectItem key={b.id} value={b.id}>{b.storage_name} · {b.bucket_name}</SelectItem>)}</SelectContent></Select>
  <Input aria-label="আপলোডের নাম" value={title} onChange={e=>setTitle(e.target.value)} disabled={busy||Boolean(session)} placeholder="মুভির নাম"/>
+ {mediaKind==='video'&&!resume&&<Input aria-label="মুভির জনরা" value={genre} onChange={e=>setGenre(e.target.value)} disabled={busy||Boolean(session)} placeholder="জনরা (Action)" maxLength={100} className="h-11"/>}
  {mediaKind==='video'&&<label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={premium} onChange={e=>setPremium(e.target.checked)} disabled={busy||Boolean(session)}/>VIP</label>}
  <Input aria-label="B2 ফাইল" type="file" accept={mediaKind==='video'?'.mp4,.m4v,.mov,.webm,.mkv,.avi':mediaKind==='subtitle'?'.vtt':'.jpg,.jpeg,.png,.webp'} disabled={busy} onChange={e=>{const f=e.target.files?.[0]??null;const invalid=f?b2FileError(f,mediaKind):null;setError(invalid??'');setFile(invalid?null:f);}}/>
  {file&&<p className="break-words text-xs text-muted-foreground">{file.name} · {formatR2Bytes(file.size)}</p>}

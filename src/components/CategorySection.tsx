@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useSeries } from "@/context/SeriesContext";
-import { collectGenres, genreKey, seriesInGenre } from "@/lib/genres";
+import { useMovieCatalog } from "@/hooks/useMovieCatalog";
+import { collectGenres, collectMovieGenres, genreKey, mergeGenreGroups, moviesInGenre, seriesInGenre } from "@/lib/genres";
 import { motion } from "framer-motion";
 import { Film, Sword, Heart, Laugh, Ghost, Flame, Sparkles, Drama, Clapperboard } from "lucide-react";
 
@@ -25,8 +26,11 @@ const stylesByKey = Object.fromEntries(
 
 const CategorySection = () => {
   const { allSeries } = useSeries();
+  const { movies } = useMovieCatalog();
   // Group admin genre spellings ("Drama" / "drama") into one category card.
-  const genreGroups = collectGenres(allSeries);
+  // Movie genres join the same category list; the Genres page keeps series
+  // and movies in separate sections under the category.
+  const genreGroups = mergeGenreGroups(collectGenres(allSeries), collectMovieGenres(movies));
 
   if (genreGroups.length === 0) return null;
 
@@ -43,9 +47,13 @@ const CategorySection = () => {
             const style = stylesByKey[genre.key] || defaultStyle;
             const Icon = style.icon;
             const inGenre = seriesInGenre(allSeries, genre.key);
-            const count = inGenre.length;
-            // Get a thumbnail from a series in this genre
-            const thumb = inGenre[0]?.thumbnail;
+            const moviesInThisGenre = moviesInGenre(movies, genre.key);
+            const countText = [
+              inGenre.length > 0 ? `${inGenre.length} সিরিজ` : "",
+              moviesInThisGenre.length > 0 ? `${moviesInThisGenre.length} মুভি` : "",
+            ].filter(Boolean).join(" · ");
+            // Get a thumbnail from a series in this genre, else a movie poster
+            const thumb = inGenre[0]?.thumbnail || moviesInThisGenre[0]?.poster_url;
 
             return (
               <motion.div
@@ -68,7 +76,7 @@ const CategorySection = () => {
                       <Icon size={20} className="text-white" />
                     </div>
                     <span className="text-white text-xs font-bold leading-tight">{genre.label}</span>
-                    <span className="text-white/60 text-[9px] mt-0.5">{count} সিরিজ</span>
+                    <span className="text-white/60 text-[9px] mt-0.5">{countText}</span>
                   </div>
                 </Link>
               </motion.div>

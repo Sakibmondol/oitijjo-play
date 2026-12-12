@@ -83,6 +83,7 @@ export type Database = {
           description: string
           file_size: number
           file_type: string
+          genre: string | null
           id: string
           is_premium: boolean
           object_key: string
@@ -99,6 +100,7 @@ export type Database = {
           description?: string
           file_size: number
           file_type?: string
+          genre?: string | null
           id?: string
           is_premium?: boolean
           object_key: string
@@ -114,6 +116,7 @@ export type Database = {
           description?: string
           file_size?: number
           file_type?: string
+          genre?: string | null
           id?: string
           is_premium?: boolean
           object_key?: string
@@ -482,6 +485,7 @@ export type Database = {
           description: string
           file_size: number
           file_type: string
+          genre: string | null
           id: string
           is_premium: boolean
           object_key: string
@@ -499,6 +503,7 @@ export type Database = {
           description?: string
           file_size?: number
           file_type?: string
+          genre?: string | null
           id?: string
           is_premium?: boolean
           object_key: string
@@ -515,6 +520,7 @@ export type Database = {
           description?: string
           file_size?: number
           file_type?: string
+          genre?: string | null
           id?: string
           is_premium?: boolean
           object_key?: string
@@ -667,6 +673,7 @@ export type Database = {
           is_premium: boolean
           last_error: string | null
           movie_description: string
+          movie_genre: string | null
           movie_id: string | null
           movie_title: string
           multipart_upload_id: string | null
@@ -690,6 +697,7 @@ export type Database = {
           is_premium?: boolean
           last_error?: string | null
           movie_description?: string
+          movie_genre?: string | null
           movie_id?: string | null
           movie_title?: string
           multipart_upload_id?: string | null
@@ -712,6 +720,7 @@ export type Database = {
           is_premium?: boolean
           last_error?: string | null
           movie_description?: string
+          movie_genre?: string | null
           movie_id?: string | null
           movie_title?: string
           multipart_upload_id?: string | null
@@ -941,6 +950,7 @@ export type Database = {
           file_last_modified: number
           file_name: string
           file_size: number
+          genre: string | null
           id: string
           is_premium: boolean
           last_error: string | null
@@ -966,6 +976,7 @@ export type Database = {
           file_last_modified: number
           file_name: string
           file_size: number
+          genre?: string | null
           id?: string
           is_premium?: boolean
           last_error?: string | null
@@ -990,6 +1001,7 @@ export type Database = {
           file_last_modified?: number
           file_name?: string
           file_size?: number
+          genre?: string | null
           id?: string
           is_premium?: boolean
           last_error?: string | null
@@ -1348,6 +1360,7 @@ export type Database = {
           description: string
           file_size: number
           file_type: string
+          genre: string | null
           id: string
           is_premium: boolean
           object_key: string

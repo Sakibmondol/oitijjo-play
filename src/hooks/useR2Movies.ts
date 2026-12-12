@@ -10,6 +10,7 @@ export type CatalogMovie = {
   poster_url: string;
   file_size: number;
   is_premium: boolean;
+  genre: string | null;
   uploaded_at: string;
 };
 

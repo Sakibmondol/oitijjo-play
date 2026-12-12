@@ -3,7 +3,7 @@ import { corsHeaders as supabaseCorsHeaders } from "npm:@supabase/supabase-js@2/
 import { AwsClient } from "npm:aws4fetch@1.0.20";
 import { allowsR2Upload, appendR2UploadOrigin, isMissingR2CorsConfig, type R2CorsRule } from "../_shared/r2-cors.ts";
 import { getCloudflareApiKeyEnvName, listCloudflareConnectionSlots, readCloudflareApiKey } from "../_shared/cloudflare-connector.ts";
-import { createMultipartInitiationUrl, getExistingVideoContentType, validateExistingMovieInput } from "./r2-catalog.ts";
+import { createMultipartInitiationUrl, getExistingVideoContentType, normalizeMovieGenre, validateExistingMovieInput } from "./r2-catalog.ts";
 
 const ENCRYPTION_KEY_NAME = "R2_CREDENTIALS_ENCRYPTION_KEY";
 const CLOUDFLARE_API_BASE = "https://connector-gateway.lovable.dev/cloudflare/client/v4";
@@ -44,6 +44,7 @@ type MovieRow = {
   id: string; title: string; description: string; poster_url: string;
   storage_connection_id: string; bucket_name: string; object_key: string;
   file_size: number; file_type: string; upload_status: string; is_premium: boolean;
+  genre: string | null;
   uploaded_at: string; created_at: string; updated_at: string;
 };
 type HistoryRow = {
@@ -412,6 +413,7 @@ async function startMultipart(client: DbClient, userId: string, connection: R2Co
     if (parsedPoster.protocol !== "https:" || parsedPoster.username || parsedPoster.password) throw new HttpError("Poster URL must use HTTPS.");
   }
   const isPremium = body.isPremium === true;
+  const movieGenre = normalizeMovieGenre(body.genre);
   const fileLastModified = body.fileLastModified === undefined ? 0 : safeInteger(body.fileLastModified, "File modification date");
   const requestedChunkSize = typeof body.chunkSize === "number" ? safeInteger(body.chunkSize, "Chunk size", MIN_PART_SIZE) : DEFAULT_PART_SIZE;
   const chunkSize = Math.min(Math.max(requestedChunkSize, MIN_PART_SIZE), MAX_PART_SIZE);
@@ -441,6 +443,7 @@ async function startMultipart(client: DbClient, userId: string, connection: R2Co
     movie_description: movieDescription,
     poster_url: posterUrl,
     is_premium: isPremium,
+    movie_genre: movieGenre,
   }).select("id").single();
   if (error || !session) {
     const abort = new URL(objectUrl(connection, key));
@@ -673,6 +676,7 @@ Deno.serve(async (request) => {
         description: body.description,
         posterUrl: body.posterUrl,
         isPremium: body.isPremium,
+        genre: body.genre,
       };
       const validationError = validateExistingMovieInput(input);
       if (validationError) throw new HttpError(validationError, 400);
@@ -702,6 +706,7 @@ Deno.serve(async (request) => {
         file_type: fileType,
         upload_status: "uploaded",
         is_premium: input.isPremium as boolean,
+        genre: normalizeMovieGenre(input.genre),
       }).select("id,title").single();
       if (insertError || !movie) {
         if (insertError?.code === "23505") throw new HttpError("এই ফাইলটি ইতিমধ্যে catalog-এ যোগ হয়েছে।", 409);
@@ -716,7 +721,7 @@ Deno.serve(async (request) => {
         .select("id,object_key,upload_status").eq("id", movieId).maybeSingle();
       if (lookupError) throw new HttpError("মুভির তথ্য যাচাই করা যায়নি।", 500);
       if (!existing || existing.upload_status !== "uploaded") throw new HttpError("সক্রিয় catalog মুভিটি পাওয়া যায়নি।", 404);
-      const input = { key: existing.object_key, title: body.title, description: body.description, posterUrl: body.posterUrl, isPremium: body.isPremium };
+      const input = { key: existing.object_key, title: body.title, description: body.description, posterUrl: body.posterUrl, isPremium: body.isPremium, genre: body.genre };
       const validationError = validateExistingMovieInput(input);
       if (validationError) throw new HttpError(validationError, 400);
       const { data: updated, error: updateError } = await serverClient.from("r2_movies").update({
@@ -724,6 +729,9 @@ Deno.serve(async (request) => {
         description: input.description as string,
         poster_url: (input.posterUrl as string).trim(),
         is_premium: input.isPremium as boolean,
+        // Only touch genre when the caller sent it, so an older client
+        // cannot wipe an assigned genre by omitting the field.
+        ...("genre" in body ? { genre: normalizeMovieGenre(body.genre) } : {}),
         updated_at: new Date().toISOString(),
       }).eq("id", movieId).eq("upload_status", "uploaded").select("id").maybeSingle();
       if (updateError || !updated) throw new HttpError(updateError?.message || "মুভির তথ্য আপডেট করা যায়নি।", 500);
@@ -879,6 +887,7 @@ Deno.serve(async (request) => {
       const description = typeof session.movie_description === "string" ? session.movie_description : "";
       const posterUrl = typeof session.poster_url === "string" ? session.poster_url : "";
       const isPremium = session.is_premium === true;
+      const genre = normalizeMovieGenre(session.movie_genre);
       const { data: movie, error: movieError } = await serverClient.from("r2_movies").insert({
         title: movieTitle,
         description,
@@ -890,6 +899,7 @@ Deno.serve(async (request) => {
         file_type: session.content_type,
         upload_status: "uploaded",
         is_premium: isPremium,
+        genre,
       }).select("*").single();
       if (movieError || !movie) {
         await updateSessionStatus(serverClient, sessionId, { upload_status: "failed", last_error: "Movie metadata save failed" }, ["uploading"]);

@@ -14,7 +14,17 @@ export type ExistingMovieInput = {
   description: unknown;
   posterUrl: unknown;
   isPremium: unknown;
+  genre?: unknown;
 };
+
+// Movie genre is one free-text label the admin assigns (e.g. "Action").
+// Blank means unassigned; it only groups the customer panel, the file
+// stays in whichever storage it was uploaded to.
+export function normalizeMovieGenre(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed.slice(0, 100) : null;
+}
 
 export function createMultipartInitiationUrl(objectUrl: string): URL {
   const url = new URL(objectUrl);
@@ -42,6 +52,10 @@ export function validateExistingMovieInput(input: ExistingMovieInput): string | 
     }
   }
   if (typeof input.isPremium !== "boolean") return "VIP সেটিংস সঠিক নয়।";
+  if (input.genre !== undefined && input.genre !== null
+    && (typeof input.genre !== "string" || input.genre.trim().length > 100)) {
+    return "জনরা সর্বোচ্চ ১০০ অক্ষরের হতে পারে।";
+  }
   return null;
 }
 

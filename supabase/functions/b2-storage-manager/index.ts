@@ -6,7 +6,7 @@ import {validB2Parts} from '../_shared/b2-rules.ts';
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...corsHeaders,'Content-Type':'application/json'}});
 const idSchema=z.object({bucketId:uuid});
 const sessionSchema=z.object({sessionId:uuid});
-const uploadSchema=z.object({bucketId:uuid,fileName:z.string().min(1).max(255),fileSize:z.number().int().positive().max(10_000_000_000_000),fileLastModified:z.number().int().nonnegative(),contentType:z.string().max(100),title:z.string().trim().min(1).max(255),description:z.string().max(10000).default(''),posterUrl:z.union([z.literal(''),z.string().url()]).default(''),thumbnailUrl:z.union([z.literal(''),z.string().url()]).default(''),isPremium:z.boolean().default(false),mediaKind:z.enum(['video','poster','thumbnail','subtitle']).default('video')});
+const uploadSchema=z.object({bucketId:uuid,fileName:z.string().min(1).max(255),fileSize:z.number().int().positive().max(10_000_000_000_000),fileLastModified:z.number().int().nonnegative(),contentType:z.string().max(100),title:z.string().trim().min(1).max(255),description:z.string().max(10000).default(''),posterUrl:z.union([z.literal(''),z.string().url()]).default(''),thumbnailUrl:z.union([z.literal(''),z.string().url()]).default(''),isPremium:z.boolean().default(false),genre:z.string().trim().max(100).optional().default(''),mediaKind:z.enum(['video','poster','thumbnail','subtitle']).default('video')});
 Deno.serve(async req=>{
   if(req.method==='OPTIONS')return new Response('ok',{headers:corsHeaders});
   if(req.method!=='POST')return json({error:'POST প্রয়োজন।'},405);
@@ -28,7 +28,7 @@ Deno.serve(async req=>{
     if(action==='list') {
       const {data:buckets,error}=await db.from('storage_buckets').select('*,storage_usage(*)').eq('provider_id','b2').is('archived_at',null).order('priority',{ascending:false});
       if(error)throw new B2Error('স্টোরেজ তালিকা আনা যায়নি।',500);
-      const {data:movies}=await db.from('b2_movies').select('id,title,description,poster_url,is_premium,file_size,storage_bucket_id,uploaded_at').order('uploaded_at',{ascending:false});
+      const {data:movies}=await db.from('b2_movies').select('id,title,description,poster_url,is_premium,genre,file_size,storage_bucket_id,uploaded_at').order('uploaded_at',{ascending:false});
       const {data:uploads}=await db.from('storage_uploads').select('id,bucket_id,file_name,file_size,file_last_modified,status,uploaded_parts,chunk_size,title,media_kind,last_error,movie_id,created_at').order('created_at',{ascending:false}).limit(100);
       return json({buckets:buckets??[],movies:movies??[],uploads:uploads??[]});
     }
@@ -91,7 +91,7 @@ Deno.serve(async req=>{
       const response=await s3(b,key,'POST',{uploads:''},undefined,{'Content-Type':contentType});const uploadId=decodeXml(xmlText(await response.text(),'UploadId'));
       if(!uploadId)throw new B2Error('B2 multipart ID দেয়নি।',502);
       const chunk=Math.max(64*1024**2,Math.ceil(v.fileSize/10000));
-      const {data:session,error}=await db.from('storage_uploads').insert({bucket_id:b.id,user_id:user.id,file_name:v.fileName,file_size:v.fileSize,file_last_modified:v.fileLastModified,content_type:contentType,object_key:key,upload_id:uploadId,chunk_size:chunk,title:v.title,description:v.description,poster_url:v.posterUrl,thumbnail_url:v.thumbnailUrl,is_premium:v.isPremium,media_kind:v.mediaKind}).select('id').single();
+      const {data:session,error}=await db.from('storage_uploads').insert({bucket_id:b.id,user_id:user.id,file_name:v.fileName,file_size:v.fileSize,file_last_modified:v.fileLastModified,content_type:contentType,object_key:key,upload_id:uploadId,chunk_size:chunk,title:v.title,description:v.description,poster_url:v.posterUrl,thumbnail_url:v.thumbnailUrl,is_premium:v.isPremium,genre:v.genre||null,media_kind:v.mediaKind}).select('id').single();
       if(error||!session){await s3(b,key,'DELETE',{uploadId});throw new B2Error('আপলোড সেশন সংরক্ষণ করা যায়নি।',500);}
       return json({sessionId:session.id,chunkSize:chunk,uploadedParts:[]});
     }
@@ -150,7 +150,7 @@ Deno.serve(async req=>{
         }
         let movieId=null;
         if(u.media_kind==='video') {
-          const {data:movie,error:me}=await db.from('b2_movies').upsert({storage_bucket_id:u.bucket_id,object_key:u.object_key,title:u.title,description:u.description,poster_url:u.poster_url,thumbnail_url:u.thumbnail_url,file_size:u.file_size,file_type:u.content_type,is_premium:u.is_premium},{onConflict:'storage_bucket_id,object_key'}).select('id').single();if(me||!movie)throw new B2Error('ভিডিও আছে, তথ্য সংরক্ষণ হয়নি; আবার চেষ্টা করুন।',500);movieId=movie.id;
+          const {data:movie,error:me}=await db.from('b2_movies').upsert({storage_bucket_id:u.bucket_id,object_key:u.object_key,title:u.title,description:u.description,poster_url:u.poster_url,thumbnail_url:u.thumbnail_url,file_size:u.file_size,file_type:u.content_type,is_premium:u.is_premium,genre:typeof u.genre==='string'&&u.genre.trim()?u.genre.trim():null},{onConflict:'storage_bucket_id,object_key'}).select('id').single();if(me||!movie)throw new B2Error('ভিডিও আছে, তথ্য সংরক্ষণ হয়নি; আবার চেষ্টা করুন।',500);movieId=movie.id;
         }
         await db.from('storage_uploads').update({status:'completed',movie_id:movieId,last_error:null}).eq('id',u.id);
         try{const stats=await scan(b);await db.from('storage_usage').upsert({bucket_id:b.id,...stats,measured_at:new Date().toISOString(),warning_active:Boolean(b.warning_bytes&&stats.storage_bytes>=b.warning_bytes)});}catch{/* A completed upload is not rolled back when usage metrics are unavailable. */}
@@ -166,8 +166,10 @@ Deno.serve(async req=>{
       await db.from('storage_uploads').update({movie_id:v.movieId}).eq('id',u.id);return json({saved:true});
     }
     if(action==='edit-movie') {
-      const v=z.object({movieId:uuid,title:z.string().trim().min(1).max(255),description:z.string().max(10000),isPremium:z.boolean()}).parse(body);
-      const {error}=await db.from('b2_movies').update({title:v.title,description:v.description,is_premium:v.isPremium}).eq('id',v.movieId);if(error)throw new B2Error('পরিবর্তন সেভ হয়নি।',500);return json({saved:true});
+      const v=z.object({movieId:uuid,title:z.string().trim().min(1).max(255),description:z.string().max(10000),isPremium:z.boolean(),genre:z.string().trim().max(100).optional()}).parse(body);
+      // Only touch genre when the caller sent it, so an older client cannot
+      // wipe an assigned genre by omitting the field.
+      const {error}=await db.from('b2_movies').update({title:v.title,description:v.description,is_premium:v.isPremium,...(v.genre!==undefined?{genre:v.genre||null}:{})}).eq('id',v.movieId);if(error)throw new B2Error('পরিবর্তন সেভ হয়নি।',500);return json({saved:true});
     }
     throw new B2Error('এই কাজটি গ্রহণ করা যাচ্ছে না।');
   } catch(e){return json({error:e instanceof z.ZodError?'ফর্মের তথ্য সঠিক নয়।':e instanceof B2Error?e.message:'B2 অনুরোধ সম্পন্ন হয়নি।'},e instanceof B2Error?e.status:e instanceof z.ZodError?400:502);}
