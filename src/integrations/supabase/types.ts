@@ -1360,7 +1360,7 @@ export type Database = {
           description: string
           file_size: number
           file_type: string
-          genre: string | null
+          genre: string
           id: string
           is_premium: boolean
           object_key: string
