@@ -8,7 +8,7 @@ const NotificationDropdown = () => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const { data: notifications = [] } = useQuery({
+  const { data: notifications = [], isLoading, isError } = useQuery({
     queryKey: ["customer-notifications"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -47,7 +47,9 @@ const NotificationDropdown = () => {
     <div className="relative" ref={dropdownRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="p-2 rounded-lg text-foreground/70 hover:text-foreground hover:bg-secondary transition-colors relative"
+        aria-label="নোটিফিকেশন"
+        aria-expanded={isOpen}
+        className="p-2.5 rounded-lg text-foreground/70 hover:text-foreground hover:bg-secondary transition-colors relative"
       >
         <Bell size={20} />
         {notifications.length > 0 && (
@@ -62,22 +64,35 @@ const NotificationDropdown = () => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.95 }}
             transition={{ duration: 0.15 }}
-            className="absolute right-0 top-full mt-2 w-80 max-h-96 overflow-y-auto bg-card border border-border rounded-xl shadow-xl z-50"
+            // On mobile the bell sits well left of the screen edge (heart,
+            // avatar and menu buttons follow it), so a 320px panel anchored
+            // to the bell overflowed past the left edge and clipped the
+            // text. Pin the panel to both screen edges on small screens;
+            // from sm up there is room to anchor it to the bell as before.
+            className="fixed left-4 right-4 top-[4.5rem] z-50 max-h-[calc(100dvh_-_6rem)] origin-top overflow-y-auto rounded-xl border border-border bg-card text-card-foreground shadow-xl sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 sm:max-h-96 sm:origin-top-right"
           >
             <div className="p-3 border-b border-border">
-              <h3 className="text-sm font-semibold">নোটিফিকেশন</h3>
+              <h3 className="text-sm font-semibold font-body text-foreground">নোটিফিকেশন</h3>
             </div>
 
-            {notifications.length === 0 ? (
-              <div className="p-6 text-center text-sm text-muted-foreground">
+            {isLoading ? (
+              <div className="p-6 text-center text-sm text-foreground/70">
+                লোড হচ্ছে...
+              </div>
+            ) : isError ? (
+              <div className="p-6 text-center text-sm text-foreground/70">
+                নোটিফিকেশন লোড করা যায়নি, পরে আবার চেষ্টা করুন
+              </div>
+            ) : notifications.length === 0 ? (
+              <div className="p-6 text-center text-sm text-foreground/70">
                 কোনো নোটিফিকেশন নেই
               </div>
             ) : (
               <div className="divide-y divide-border">
                 {notifications.map((notif) => (
                   <div key={notif.id} className="p-3 hover:bg-secondary/50 transition-colors">
-                    <p className="text-sm font-medium text-foreground">{notif.title}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{notif.message}</p>
+                    <p className="text-sm font-medium text-foreground break-words">{notif.title}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2 break-words">{notif.message}</p>
                     <p className="text-[10px] text-muted-foreground/70 mt-1">{timeAgo(notif.created_at)}</p>
                   </div>
                 ))}
