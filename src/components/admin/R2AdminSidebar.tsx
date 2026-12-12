@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   Film,
+  Clapperboard,
   Users,
   Crown,
   MessageSquare,
@@ -30,6 +31,7 @@ const STORAGE_NAV_EVENT = "r2-storage-connections-updated";
 const sidebarItems = [
   { icon: LayoutDashboard, label: "ড্যাশবোর্ড", path: "/admin/dashboard" },
   { icon: Film, label: "সিরিজ", path: "/admin/series" },
+  { icon: Clapperboard, label: "মুভি", path: "/admin/movies/add" },
   { icon: Users, label: "ইউজার", path: "/admin/users" },
   { icon: Crown, label: "প্রিমিয়াম মেম্বার", path: "/admin/premium-members" },
   { icon: MessageSquare, label: "ফিডব্যাক", path: "/admin/feedback" },

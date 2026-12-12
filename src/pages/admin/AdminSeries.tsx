@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, Plus, Edit, Trash2, ArrowLeft, Star } from "lucide-react";
+import { Search, Plus, Edit, Trash2, ArrowLeft, Star, Clapperboard } from "lucide-react";
 import { motion } from "framer-motion";
 import { useSeries } from "@/context/SeriesContext";
 import { useToast } from "@/hooks/use-toast";
@@ -37,9 +37,14 @@ const AdminSeries = () => {
           <Link to="/admin/dashboard" className="text-muted-foreground hover:text-foreground"><ArrowLeft size={18} /></Link>
           <h2 className="font-display text-lg tracking-wide">সিরিজ ম্যানেজমেন্ট</h2>
         </div>
-        <Link to="/admin/series/add" className="flex items-center gap-1.5 bg-primary text-primary-foreground px-3 py-1.5 rounded-lg text-xs font-medium hover:opacity-90 transition-opacity">
-          <Plus size={13} /> যোগ করুন
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link to="/admin/movies/add" className="flex items-center gap-1.5 bg-secondary text-foreground px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-secondary/80 transition-colors">
+            <Clapperboard size={13} /> মুভি যোগ
+          </Link>
+          <Link to="/admin/series/add" className="flex items-center gap-1.5 bg-primary text-primary-foreground px-3 py-1.5 rounded-lg text-xs font-medium hover:opacity-90 transition-opacity">
+            <Plus size={13} /> যোগ করুন
+          </Link>
+        </div>
       </header>
 
       <div className="p-3 lg:p-6 space-y-4">

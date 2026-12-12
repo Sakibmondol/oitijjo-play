@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, Film, Users, MessageSquare, Bell, DollarSign,
-  LogOut, Menu, X, TrendingUp, Eye, Star, Plus, Megaphone, PlayCircle, CreditCard, Crown, Package, Settings, HardDrive
+  LogOut, Menu, X, TrendingUp, Eye, Star, Plus, Megaphone, PlayCircle, CreditCard, Crown, Package, Settings, HardDrive, Clapperboard
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSeries } from "@/context/SeriesContext";
@@ -12,6 +12,7 @@ import { adminAuth } from "@/lib/admin-auth";
 const sidebarItems = [
   { icon: LayoutDashboard, label: "ড্যাশবোর্ড", path: "/admin/dashboard" },
   { icon: Film, label: "সিরিজ", path: "/admin/series" },
+  { icon: Clapperboard, label: "মুভি", path: "/admin/movies/add" },
   { icon: Users, label: "ইউজার", path: "/admin/users" },
   { icon: Crown, label: "প্রিমিয়াম মেম্বার", path: "/admin/premium-members" },
   { icon: MessageSquare, label: "ফিডব্যাক", path: "/admin/feedback" },
@@ -91,9 +92,14 @@ const AdminDashboard = () => {
             <button onClick={() => setSidebarOpen(true)} className="lg:hidden text-foreground"><Menu size={20} /></button>
             <h2 className="font-display text-lg tracking-wide">ড্যাশবোর্ড</h2>
           </div>
-          <Link to="/admin/series/add" className="flex items-center gap-1.5 bg-primary text-primary-foreground px-3 py-1.5 rounded-lg text-xs font-medium hover:opacity-90 transition-opacity">
-            <Plus size={14} /> নতুন সিরিজ
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link to="/admin/movies/add" className="flex items-center gap-1.5 bg-secondary text-foreground px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-secondary/80 transition-colors">
+              <Clapperboard size={14} /> নতুন মুভি
+            </Link>
+            <Link to="/admin/series/add" className="flex items-center gap-1.5 bg-primary text-primary-foreground px-3 py-1.5 rounded-lg text-xs font-medium hover:opacity-90 transition-opacity">
+              <Plus size={14} /> নতুন সিরিজ
+            </Link>
+          </div>
         </header>
 
         <div className="p-3 lg:p-6 space-y-5">
@@ -161,6 +167,7 @@ const AdminDashboard = () => {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
               {[
                 { label: "সিরিজ যোগ", icon: Film, path: "/admin/series/add" },
+                { label: "মুভি যোগ", icon: Clapperboard, path: "/admin/movies/add" },
                 { label: "ইউজার", icon: Users, path: "/admin/users" },
                 { label: "ফিডব্যাক", icon: MessageSquare, path: "/admin/feedback" },
                 { label: "নোটিফিকেশন", icon: Bell, path: "/admin/notifications" },

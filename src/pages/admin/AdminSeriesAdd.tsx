@@ -1,7 +1,7 @@
 import { PosterUpload } from "@/components/admin/PosterUpload";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, Trash2, ChevronDown, ChevronUp, Save, CloudUpload, Sparkles } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, ChevronDown, ChevronUp, Save, CloudUpload, Sparkles, Clapperboard, Film } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useSeries } from "@/context/SeriesContext";
 import type { Season } from "@/data/series";
@@ -20,10 +20,15 @@ import { Switch } from "@/components/ui/switch";
 interface EpisodeForm { title: string; duration: string; isPremium: boolean; videoUrl: string; r2MovieId: string; b2MovieId: string; thumbnail?: string; }
 interface SeasonForm { title: string; episodes: EpisodeForm[]; isOpen: boolean; }
 
-const AdminSeriesAdd = () => {
+const AdminSeriesAdd = ({ defaultType = "series" }: { defaultType?: "movie" | "series" }) => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { addSeries } = useSeries();
+  // Explicit content-type choice: a movie uploaded through the series form
+  // used to become a series with a season selector. Movie mode uploads a
+  // standalone catalog movie instead (no seasons/episodes).
+  const [contentType, setContentType] = useState<"movie" | "series">(defaultType);
+  const [movieUploadOpen, setMovieUploadOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadTarget, setUploadTarget] = useState<EpisodeUploadTarget | null>(null);
   const [bulkSeason, setBulkSeason] = useState<number | null>(null);
@@ -89,11 +94,31 @@ const AdminSeriesAdd = () => {
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-40 glass border-b border-border px-4 py-3 flex items-center gap-2">
-        <Link to="/admin/series" className="text-muted-foreground hover:text-foreground"><ArrowLeft size={18} /></Link>
-        <h2 className="font-display text-lg tracking-wide">নতুন সিরিজ</h2>
+        <Link to={contentType === "movie" ? "/admin/dashboard" : "/admin/series"} className="text-muted-foreground hover:text-foreground"><ArrowLeft size={18} /></Link>
+        <h2 className="font-display text-lg tracking-wide">{contentType === "movie" ? "নতুন মুভি" : "নতুন সিরিজ"}</h2>
       </header>
 
       <div className="p-3 lg:p-6 max-w-2xl">
+        {/* Content type: movie uploads must land as standalone movies,
+            series uploads as series with seasons/episodes. */}
+        <div className="grid grid-cols-2 gap-2 mb-4" role="group" aria-label="কনটেন্টের ধরন">
+          <button type="button" aria-pressed={contentType === "movie"} onClick={() => setContentType("movie")} className={`flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors ${contentType === "movie" ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground hover:text-foreground"}`}>
+            <Clapperboard size={18} /> মুভি
+          </button>
+          <button type="button" aria-pressed={contentType === "series"} onClick={() => setContentType("series")} className={`flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors ${contentType === "series" ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground hover:text-foreground"}`}>
+            <Film size={18} /> সিরিজ
+          </button>
+        </div>
+
+        {contentType === "movie" ? (
+          <div className="glass rounded-xl p-4 space-y-3">
+            <h3 className="font-display text-sm">মুভি আপলোড</h3>
+            <p className="text-xs text-muted-foreground">মুভি হিসেবে আপলোড করলে এটি মুভির তালিকায় ও তার জনরার জায়গায় যাবে — কোনো সিজন বা এপিসোড থাকবে না। আপলোডের সময় মুভির নাম, জনরা ও পোস্টার দিতে পারবেন; ভিডিওটি বেছে নেওয়া স্টোরেজেই (R2 / B2) থাকবে।</p>
+            <button type="button" onClick={() => setMovieUploadOpen(true)} className="w-full flex h-12 items-center justify-center gap-2 bg-primary text-primary-foreground font-semibold rounded-xl text-sm hover:opacity-90 transition-opacity">
+              <CloudUpload size={18} /> মুভি আপলোড করুন
+            </button>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Series Info */}
           <div className="glass rounded-xl p-4 space-y-3">
@@ -181,7 +206,13 @@ const AdminSeriesAdd = () => {
             <Save size={14} /> {saving ? "সেভ হচ্ছে..." : "সিরিজ সেভ করুন"}
           </button>
         </form>
+        )}
       </div>
+      <StorageUploadDialog withGenre open={movieUploadOpen} title={title} posterUrl={thumbnailPreview || ""} onClose={() => setMovieUploadOpen(false)} onComplete={() => {
+        setMovieUploadOpen(false);
+        toast({ title: "মুভি যোগ হয়েছে! ✅", description: "মুভিটি মুভির তালিকায় ও তার জনরার জায়গায় দেখাবে।" });
+        navigate("/admin/dashboard");
+      }} />
       <StorageUploadDialog open={Boolean(b2Target)} title={b2Target?.title} posterUrl={b2Target?.posterUrl || ""} isPremium={b2Target?.isPremium} onClose={() => setB2Target(null)} onComplete={(id, provider) => {
         if(!b2Target) return;
         setSeasons(current => current.map((season, si) => si === b2Target.season ? { ...season, episodes: season.episodes.map((episode, ei) => ei === b2Target.episode ? { ...episode, title: episode.title || `পর্ব ${ei + 1}`, b2MovieId: provider === "b2" ? id : "", r2MovieId: provider === "r2" ? id : "" } : episode) } : season));
